@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '46';
+const APP_BUILD = '47';
 
 let user = null;
 let entries = [];
@@ -125,7 +125,7 @@ async function flushOfflineQueue(){
       const res = await api('POST','/api/entries',entry);
       if(res && res.id) removeQueuedEntry(entry.id);
     } catch(err){
-      if(err.message === 'unauthorized') forceRelogin('Your session has expired — please sign in again');
+      if(['unauthorized','account_changed'].includes(err.message)){void handleSessionLoss();return;}
       if(['duplicate_record','invalid_record','invalid_equipment','invalid_unit','invalid_date','invalid_reading'].includes(err.message)){const pending=readOfflineQueue();const row=pending.find(x=>x.id===entry.id);if(row){row.syncError=err.message;writeOfflineQueue(pending);}continue;}
       updateSyncIndicator(!navigator.onLine);
       return;
@@ -142,6 +142,7 @@ function installOfflineListeners(){
 // ── API ────────────────────────────────────────────────────────────────────
 async function api(method, path, body){
   const opts = { method, headers: {'Content-Type':'application/json'} };
+  if(path.startsWith('/api/')&&user?.username)opts.headers['X-OILLOG-Account']=encodeURIComponent(user.username);
   opts.credentials = 'include';
   opts.cache = 'no-store';
   if(method === 'GET' && path === '/auth/status') path += '?fresh=' + Date.now() + '-' + Math.random().toString(36).slice(2);
@@ -159,6 +160,7 @@ const LOGIN_ERROR_MESSAGES = {
   network_error: 'Could not reach the server. Try again.',
   forbidden_role: 'This account cannot sign in here. Use an agent account.',
   invalid_code: 'Invalid or already used code.',
+  saved_session_expired: 'This remembered session has expired. Sign in again.',
   challenge_expired: 'Verification expired. Sign in again.',
   rate_limited: 'Too many attempts. Try again in a few minutes.',
 };
@@ -175,6 +177,11 @@ function clearLoginError(){
 
 let mainMfaPending=false;
 const mainLoginForm=document.getElementById('login-form');
+window.oillogAuthReady=false;
+const rememberPreference=document.getElementById('l-remember');
+function restoreRememberPreference(){try{if(rememberPreference)rememberPreference.checked=localStorage.getItem('oillog_remember_preference')==='yes';}catch(e){}}
+restoreRememberPreference();
+rememberPreference?.addEventListener('change',()=>{try{localStorage.setItem('oillog_remember_preference',rememberPreference.checked?'yes':'no');}catch(e){}});
 const mainPassword=document.getElementById('l-password');
 const mainPasswordToggle=document.getElementById('l-password-toggle');
 function setPasswordVisibility(visible){
@@ -188,7 +195,7 @@ function setPasswordVisibility(visible){
   mainPasswordToggle.querySelector('.password-toggle-text').textContent=visible?'Hide':'Show';
 }
 mainPasswordToggle?.addEventListener('click',()=>setPasswordVisibility(mainPassword.type==='password'));
-mainLoginForm.addEventListener('reset',()=>setPasswordVisibility(false));
+mainLoginForm.addEventListener('reset',()=>{setPasswordVisibility(false);queueMicrotask(restoreRememberPreference);});
 const mainMfaField=document.createElement('input');
 mainMfaField.id='l-mfa-code';mainMfaField.placeholder='Enter your code';
 mainMfaField.autocomplete='one-time-code';mainMfaField.disabled=true;
@@ -203,6 +210,7 @@ mainLoginForm.insertBefore(mainMfaGroup,mainLoginSubmit);
 mainLoginForm.append(mainMfaBack);
 function mainMfaScreen(active){
   mainMfaPending=active;
+  if(active)document.getElementById('saved-account-picker')?.classList.add('hidden');
   setPasswordVisibility(false);
   for(const id of ['l-username','l-password']){
     const f=document.getElementById(id);(f.closest('.login-field')||f).classList.toggle('hidden',active);f.required=!active;f.disabled=active;
@@ -215,10 +223,10 @@ function mainMfaScreen(active){
   mainMfaField.value='';
   if(active)mainMfaField.focus();
 }
-mainMfaBack.onclick=()=>{mainMfaScreen(false);clearLoginError();};
+mainMfaBack.onclick=async()=>{mainMfaBack.disabled=true;try{await api('POST','/auth/accounts/cancel-challenge');mainMfaScreen(false);clearLoginError();document.dispatchEvent(new CustomEvent('oillog-auth-ready'));}catch(e){showLoginError('network_error');}finally{mainMfaBack.disabled=false;}};
 mainLoginForm.addEventListener('submit', async function(e){
   e.preventDefault();
-  if(!enforceDeviceShell()) return;
+  if(!enforceDeviceShell()||mainLoginSubmit.disabled||window.oillogChoosingAccount) return;
   clearLoginError();
   const username = document.getElementById('l-username').value.trim();
   const password = document.getElementById('l-password').value;
@@ -228,13 +236,14 @@ mainLoginForm.addEventListener('submit', async function(e){
     const res=mainMfaPending?await api('POST','/auth/mfa',{code:mainMfaField.value}):await api('POST','/auth/password',{username,password,remember:document.getElementById('l-remember')?.checked===true});
     if(res.mfa_required){document.getElementById('l-password').value='';mainMfaScreen(true);return;}
     if(res.ok && res.user){
+      try{localStorage.setItem('oillog_remember_preference',res.remembered?'yes':'no');}catch(e){}
       const su=res.user;
       user={method:'password',id:su.id,name:su.first_name||su.username||username,username:su.username||username,role:su.role||'agent'};
       mainMfaScreen(false);mainLoginForm.reset();saveUserLocal(user);
       if(!enforceDeviceShell())return;
       await enterApp();
     }else showLoginError(res.error||'invalid_credentials');
-  }catch(err){if(err.message==='challenge_expired')mainMfaScreen(false);showLoginError(LOGIN_ERROR_MESSAGES[err.message]?err.message:'network_error');}
+  }catch(err){if(err.message==='challenge_expired'){mainMfaScreen(false);document.dispatchEvent(new CustomEvent('oillog-auth-ready'));}showLoginError(LOGIN_ERROR_MESSAGES[err.message]?err.message:'network_error');}
   finally{mainLoginSubmit.disabled=false;}
 });
 
@@ -255,11 +264,11 @@ async function switchAccount(){
   catch(e){startSync();toast('Could not open account chooser. Try again.');}
 }
 async function logout(){
-  const action=await oilDialog({title:'Leave this account?',alternate:'Switch account',confirm:'Sign out',danger:true,variant:'account-exit'});
+  const action=await oilDialog({title:'Leave this account?',alternate:'Switch account',confirm:'Sign out & forget',danger:true,variant:'account-exit'});
   if(action==='alternate'){await switchAccount();return;}
   if(action!=='confirm')return;
   stopSync();
-  try{await api('POST','/logout');localStorage.removeItem(USER_KEY);location.reload();}
+  try{await api('POST','/auth/logout');localStorage.removeItem(USER_KEY);location.reload();}
   catch(e){startSync();toast('Could not sign out. Try again.');}
 }
 
@@ -335,7 +344,7 @@ async function doSync(){
       updateSyncIndicator();
       refreshWorkspace();
       if(document.getElementById('screen-activity')?.classList.contains('active'))void loadActivity(true);
-    }catch(e){if(epoch===syncEpoch&&owner===user)updateSyncIndicator(true);}
+    }catch(e){if(epoch===syncEpoch&&owner===user){if(['unauthorized','account_changed'].includes(e.message))void handleSessionLoss();else updateSyncIndicator(true);}}
   })();
   task.epoch=epoch;syncInFlight=task;
   try{await task;}finally{if(syncInFlight===task)syncInFlight=null;}
@@ -573,7 +582,8 @@ document.getElementById('entry-form').addEventListener('submit', async function(
         catch(err){if(err.message!=='duplicate_record')throw err;if(!await oilConfirm('Another matching oil change exists.',{title:'Possible duplicate',confirm:'Save anyway'})){entryFeedback();return;}entry.confirmDuplicate=true;result=await api('POST','/api/entries',entry);}
         entries=mergeEntries([result],entries);saved=true;
       }catch(err){
-        if(['invalid_record','invalid_equipment','invalid_unit','invalid_date','invalid_reading','duplicate_record','unauthorized'].includes(err.message)){entryFeedback('Record not saved: '+err.message.replaceAll('_',' '),'error');return;}
+        if(['unauthorized','account_changed'].includes(err.message)){entryFeedback('Your account changed. Reconnecting…','error');void handleSessionLoss();return;}
+        if(['invalid_record','invalid_equipment','invalid_unit','invalid_date','invalid_reading','duplicate_record'].includes(err.message)){entryFeedback('Record not saved: '+err.message.replaceAll('_',' '),'error');return;}
         queueEntry(entry);entries=mergeEntries([entry],entries);
       }
     }else{queueEntry(entry);entries=mergeEntries([entry],entries);}
@@ -1330,34 +1340,60 @@ function setWorkspaceTheme(theme,animate=true){
 }
 setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light',false);
 
+// A lost active cookie can be recovered only by the server-validated remembered
+// browser vault. Account changes in other tabs must never reuse this tab's drafts.
+let recoveringSession=false;
+async function handleSessionLoss(){
+  if(recoveringSession||!user||!navigator.onLine)return;
+  recoveringSession=true;const previous=user;
+  try{
+    const status=await api('POST','/auth/accounts/resume');
+    if(previous!==user)return;
+    if(status.ok&&status.user){
+      if(String(status.user.username)!==String(previous.username)){location.reload();return;}
+      updateSyncIndicator();return;
+    }
+    forceRelogin(status.mfa_required?'Complete your security verification.':'Your session ended. Choose a remembered account or sign in.');
+    if(status.mfa_required){document.getElementById('l-username').value=status.username||'';mainMfaScreen(true);}
+  }catch(e){updateSyncIndicator(true);}
+  finally{recoveringSession=false;}
+}
+window.addEventListener('storage',event=>{
+  if(event.key!==USER_KEY||!window.oillogAuthReady)return;
+  const decode=value=>{try{return JSON.parse(value)?.username||null;}catch(e){return null;}};
+  if(decode(event.oldValue)!==decode(event.newValue))location.reload();
+});
+
 // ── Init ───────────────────────────────────────────────────────────────────
 (async function init(){
   if(!enforceDeviceShell()) return;
   user = loadUser();
   if(user && user.role!=='agent'){user=null;localStorage.removeItem(USER_KEY);}
+  const sessionStatus=document.getElementById('login-session-status');
+  mainLoginForm.classList.add('hidden');
+  if(sessionStatus){sessionStatus.textContent='Checking your session…';sessionStatus.classList.remove('hidden');}
   try {
-    const status = await api('GET', '/auth/status');
+    const status = await api('POST', '/auth/accounts/resume');
     if(status.ok && status.user) {
-      const su = status.user;
-      user = {
-        method: su.method || 'password',
-        id: su.id,
-        name: su.first_name || (user ? user.name : 'Unknown'),
-        username: su.username || '',
-        role: su.role || 'agent',
-      };
+      const su=status.user;
+      user={method:su.method||'password',id:su.id,name:su.first_name||su.username,username:su.username||'',role:su.role||'agent'};
       saveUserLocal(user);
+      if(status.remembered){try{localStorage.setItem('oillog_remember_preference','yes');}catch(e){}}
       await enterApp();
-    } else if(user) {
-      // No server session — try silent re-login with username/password
-      user = null; localStorage.removeItem(USER_KEY);
-      icons();
-    } else {
-      icons();
+    }else{
+      user=null;localStorage.removeItem(USER_KEY);
+      if(status.mfa_required){document.getElementById('l-username').value=status.username||'';if(rememberPreference)rememberPreference.checked=!!status.remembered;mainMfaScreen(true);}
+      else if(status.error==='challenge_expired')showLoginError('challenge_expired');
+      mainLoginForm.classList.remove('hidden');icons();
     }
   } catch(e) {
-    // Server unreachable — if we have a cached user, enter anyway
-    if(user) await enterApp(); else icons();
+    // Cached data is available offline, not a substitute for a failed online auth check.
+    if(user&&!navigator.onLine)await enterApp();
+    else{user=null;mainLoginForm.classList.remove('hidden');showLoginError('network_error');icons();}
+  }finally{
+    if(sessionStatus)sessionStatus.classList.add('hidden');
+    window.oillogAuthReady=true;
+    document.dispatchEvent(new CustomEvent('oillog-auth-ready'));
   }
   // ── Stale-build recovery ───────────────────────────────────────────────
   // A service worker can pin an old cached shell for good. Compare the build

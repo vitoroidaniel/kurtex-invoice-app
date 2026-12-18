@@ -80,3 +80,5 @@ html[data-theme=dark] #screen-login .login-error{color:#ff91a2}
 #screen-login .saved-account-avatar{background:transparent;border:0;color:var(--login-text)}
 #screen-login .saved-account-add:hover{color:var(--login-accent);text-decoration:none}
 #screen-login :is(.saved-account-choice,.saved-account-forget,.saved-account-add,.login-password-toggle):focus-visible{outline:2px solid var(--login-muted);outline-offset:2px}
+
+#screen-login .login-session-status{font:500 13px/1.4 Inter,system-ui,sans-serif;color:var(--login-muted);margin:0 0 18px;}

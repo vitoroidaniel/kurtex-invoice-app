@@ -225,6 +225,94 @@ class AuthTest(unittest.TestCase):
         self.assertTrue(r.json["mfa_required"])
         self.assertEqual(self.client.get("/auth/accounts").json["accounts"],[])
 
+    def test_resume_remembered_session_without_active_cookie(self):
+        self.assertEqual(self.post("/auth/password",username="agent",password="agentpass",remember=True).status_code,200)
+        cookie=self.client.get_cookie("oillog_accounts",path="/auth")
+        self.assertIsNotNone(cookie)
+        expiry=self.client.get("/auth/accounts").json["accounts"][0]["expires"]
+        self.client.delete_cookie("oillog_session")
+        self.assertFalse(self.client.get("/auth/status").json["ok"])
+        r=self.post("/auth/accounts/resume")
+        self.assertTrue(r.json["ok"])
+        self.assertTrue(r.json["remembered"])
+        self.assertEqual(r.json["user"]["username"],"agent")
+        self.assertEqual(self.client.get("/auth/accounts").json["accounts"][0]["expires"],expiry)
+        # Explicit chooser stays on the chooser after refresh.
+        self.assertEqual(self.post("/auth/accounts/leave").status_code,200)
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,200)
+        self.assertEqual(self.post("/auth/logout").status_code,200)
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertEqual(self.client.get("/auth/accounts").json["accounts"],[])
+
+    def test_remembered_repair_mfa_refresh_and_revocation(self):
+        self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        r=self.post("/auth/security/enroll",password="agentpass")
+        self.client.delete_cookie("oillog_accounts",path="/auth")
+        r=self.post("/auth/security/confirm",code=pyotp.TOTP(r.json["seed"]).now())
+        self.assertEqual(r.status_code,200)
+        self.assertIsNotNone(self.client.get_cookie("oillog_accounts",path="/auth"))
+        recovery=r.json["recovery_codes"][0]
+        self.client.delete_cookie("oillog_session")
+        self.assertTrue(self.post("/auth/accounts/resume").json["ok"])
+        self.post("/auth/accounts/leave")
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertTrue(self.post("/auth/password",username="agent",password="agentpass",remember=True).json["mfa_required"])
+        r=self.post("/auth/accounts/resume")
+        self.assertTrue(r.json["mfa_required"])
+        self.assertFalse(r.json["ok"])
+        self.assertEqual(self.client.get("/api/sync").status_code,401)
+        self.assertEqual(self.post("/auth/mfa",code=recovery).status_code,200)
+        self.client.delete_cookie("oillog_session")
+        self.assertTrue(self.post("/auth/accounts/resume").json["ok"])
+        active=next(row for row in self.client.get("/auth/security").json["sessions"] if row["current"])
+        self.post("/auth/security/revoke",id=active["id"])
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,401)
+
+    def test_resume_respects_nonremembered_and_expiry(self):
+        self.post("/auth/password",username="agent",password="agentpass",remember=False)
+        self.client.delete_cookie("oillog_session")
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        # More than 60 successful selections do not consume the failed-attempt limit.
+        for _ in range(65):
+            self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,200)
+        statepath=Path(ROOT.name,"security_state.json")
+        state=json.loads(statepath.read_text())
+        for row in state["sessions"].values():row["expires"]=time.time()-1
+        statepath.write_text(json.dumps(state))
+        self.client.delete_cookie("oillog_session")
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,401)
+        self.assertEqual(self.post("/admin/auth/accounts/resume").status_code,403)
+
+    def test_stale_tab_cannot_write_as_a_different_account(self):
+        self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        result=self.client.post("/api/entries",json={"id":"wrong-user"},headers={"X-OILLOG-Account":"other-agent"})
+        self.assertEqual(result.status_code,409)
+        self.assertEqual(result.json["error"],"account_changed")
+        self.assertEqual(self.client.get("/api/sync",headers={"X-OILLOG-Account":"agent"}).status_code,200)
+
+    def test_explicit_forget_blocks_resume_even_when_active_cookie_missing(self):
+        self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        self.client.delete_cookie("oillog_session")
+        self.assertEqual(self.post("/auth/logout").status_code,200)
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,401)
+
+    def test_resume_repairs_missing_vault_and_isolates_devices(self):
+        self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        self.client.delete_cookie("oillog_accounts",path="/auth")
+        r=self.post("/auth/accounts/resume")
+        self.assertTrue(r.json["ok"])
+        self.assertIsNotNone(self.client.get_cookie("oillog_accounts",path="/auth"))
+        outsider=server.app.test_client()
+        self.assertFalse(outsider.post("/auth/accounts/resume").json["ok"])
+        self.post("/auth/accounts/leave")
+        self.assertFalse(self.post("/auth/accounts/resume").json["ok"])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,200)
+
     def test_csrf_and_bootstrap(self):
         self.assertEqual(self.client.post("/admin/auth/recovery",json={"action":"list","key":self.key},headers={"Origin":"https://evil.example"}).status_code,403)
         server._save_passwords({"agent":server._load_passwords()["agent"]})

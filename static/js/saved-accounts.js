@@ -5,18 +5,18 @@
  function make(tag,cls,text){const n=document.createElement(tag);n.className=cls;n.textContent=text;return n;}
  function refreshForm(show){form.classList.toggle('hidden',!show);}
  async function choose(username){
-   if(busy)return;busy=true;
+   if(busy||mainLoginSubmit.disabled||mainMfaPending)return;busy=true;window.oillogChoosingAccount=true;
    for(const b of box.querySelectorAll('button'))b.disabled=true;
    try{await api('POST','/auth/accounts/choose',{username});location.reload();}
-   catch(e){mainMfaScreen(false);showLoginError('saved_session_expired','Saved session expired. Sign in with your password again.');refreshForm(true);document.getElementById('l-username').value=username;await load(true);}
-   finally{busy=false;for(const b of box.querySelectorAll('button'))b.disabled=false;}
+   catch(e){if(e.message==='saved_session_expired'){mainMfaScreen(false);showLoginError('saved_session_expired');refreshForm(true);document.getElementById('l-username').value=username;await load(true);}else showLoginError(e.message==='rate_limited'?'rate_limited':'network_error');}
+   finally{busy=false;window.oillogChoosingAccount=false;for(const b of box.querySelectorAll('button'))b.disabled=false;}
  }
  async function load(keepForm=false){
    const epoch=++generation;
-   if(document.body.classList.contains('is-authed'))return;
+   if(!window.oillogAuthReady||mainMfaPending||document.body.classList.contains('is-authed'))return;
    try{
      const data=await api('GET','/auth/accounts');
-     if(epoch!==generation||document.body.classList.contains('is-authed'))return;
+     if(epoch!==generation||mainMfaPending||document.body.classList.contains('is-authed'))return;
      box.replaceChildren();const rows=data.accounts||[];
      box.classList.toggle('hidden',!rows.length);
      if(!rows.length){refreshForm(true);return;}
@@ -35,9 +35,10 @@
      }
      const add=make('button','saved-account-add','Use another account');add.type='button';add.onclick=()=>{refreshForm(true);document.getElementById('l-username').focus();};box.append(add);
      refreshForm(keepForm);
-   }catch(e){if(epoch===generation)refreshForm(true);}
+   }catch(e){if(epoch===generation&&!mainMfaPending)refreshForm(true);}
  }
  document.addEventListener('oillog-screen',event=>{if(event.detail==='login')load();});
  document.addEventListener('oillog-auth',event=>{if(event.detail){generation++;box.classList.add('hidden');refreshForm(true);}else load();});
- if(!document.body.classList.contains('is-authed'))load();
+ document.addEventListener('oillog-auth-ready',()=>load());
+ if(window.oillogAuthReady&&!document.body.classList.contains('is-authed'))load();
 })();

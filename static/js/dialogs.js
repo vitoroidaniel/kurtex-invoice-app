@@ -23,8 +23,8 @@
        const arrow=document.createElement('span');arrow.className='ph ph-caret-right account-exit-arrow';arrow.setAttribute('aria-hidden','true');
        button.append(symbol,copy,arrow);
      };
-     makeChoice(alt,'users',alternate,'Return to account selection without signing out.');
-     makeChoice(ok,'sign-out',confirm,'Remove this account’s saved session.');
+     makeChoice(alt,'users',alternate,'Keep remembered access and return to account selection.');
+     makeChoice(ok,'sign-out',confirm,'Revoke this saved session. Password and 2FA will be required again.');
      cancel.textContent='Cancel';box.removeAttribute('aria-describedby');
      q('#oil-dialog-message').classList.add('hidden');
      q('.oil-dialog-actions').replaceChildren(alt,ok,cancel);

@@ -10,7 +10,7 @@ for(const path of ['static/pages/app-desktop.html','static/pages/app-mobile.html
  assert.match(login,/login-check/);
  assert.match(login,/id="saved-account-picker"/);
  assert.doesNotMatch(login,/admin sign-in|sign in to log|web console|field entry/i);
- assert.match(html,/app-login\.css\?v=46/);
+ assert.match(html,/app-login\.css\?v=47/);
 }
 const css=fs.readFileSync('static/css/app-login.css','utf8');
 assert.match(css,/login-remember input:checked\+\.login-check/);
@@ -26,7 +26,7 @@ const form=node(),pass=node(),username=node(),toggle=node(),icon=node(),showText
 pass.type='password';pass.closest=()=>passWrap;username.closest=()=>usernameWrap;
 toggle.querySelector=q=>q==='.ph'?icon:showText;form.querySelector=()=>submit;
 const nodes={'login-form':form,'l-password':pass,'l-password-toggle':toggle,'l-username':username,'login-heading':heading,'main-remember-row':remember};
-const context={document:{getElementById:id=>nodes[id],createElement:node}};vm.createContext(context);
+const context={window:{},queueMicrotask:fn=>fn(),document:{getElementById:id=>nodes[id],createElement:node}};vm.createContext(context);
 vm.runInContext(js.slice(js.indexOf('let mainMfaPending=false'),js.indexOf('mainLoginForm.addEventListener(\'submit\'')),context);
 toggle.events.click();assert.equal(pass.type,'text');assert.equal(toggle.attrs['aria-pressed'],'true');assert.equal(showText.textContent,'Hide');
 context.mainMfaScreen(true);assert.equal(pass.type,'password');assert.equal(pass.disabled,true);assert.ok(passWrap.classList.contains('hidden'));assert.ok(usernameWrap.classList.contains('hidden'));assert.equal(heading.textContent,'Verify your identity');assert.equal(submit.textContent,'Verify');assert.ok(remember.classList.contains('hidden'));
