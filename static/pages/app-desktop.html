@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=32">
-<link rel="stylesheet" href="css/app-desktop.css?v=32">
+<link rel="stylesheet" href="css/app-base.css?v=33">
+<link rel="stylesheet" href="css/app-desktop.css?v=33">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -153,14 +153,33 @@
 
       <!-- Records with integrated search -->
       <section class="screen" id="screen-list">
-        <div class="search-panel">
-          <div class="search-fields">
-            <div class="field search-key-field"><label class="field-label" for="search-unit">Unit search</label><div class="search-input"><span class="ph ph-magnifying-glass"></span><input type="text" id="search-unit" placeholder="Search by unit number" autocomplete="off" oninput="renderSearch()"></div></div>
-            <div class="field"><label class="field-label" for="search-from-trigger">From</label><input type="hidden" id="search-from"><button type="button" class="workspace-date" id="search-from-trigger" data-calendar-target="search-from" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
-            <div class="field"><label class="field-label" for="search-to-trigger">To</label><input type="hidden" id="search-to"><button type="button" class="workspace-date" id="search-to-trigger" data-calendar-target="search-to" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
-            <div class="field search-type-field"><span class="field-label">Equipment type</span><div class="workspace-segments" role="group" aria-label="Equipment type"><button type="button" class="active" data-search-type="all" aria-pressed="true" onclick="setSearchType('all')">All</button><button type="button" data-search-type="T" aria-pressed="false" onclick="setSearchType('T')"><span class="ph ph-truck"></span>Truck</button><button type="button" data-search-type="R" aria-pressed="false" onclick="setSearchType('R')"><span class="ph ph-wind"></span>Reefer</button></div></div>
+        <div class="search-panel records-toolbar">
+          <div class="records-toolbar-top">
+            <div class="record-tabs" role="group" aria-label="Record ownership">
+              <button type="button" data-scope="all" class="active" aria-pressed="true" onclick="setScope('all')">All records</button>
+              <button type="button" data-scope="mine" aria-pressed="false" onclick="setScope('mine')">My records</button>
+            </div>
+            <div class="record-presets" role="group" aria-label="Quick date filters">
+              <button type="button" data-search-range="today" aria-pressed="false" onclick="setSearchRange('today')">Today</button>
+              <button type="button" data-search-range="yesterday" aria-pressed="false" onclick="setSearchRange('yesterday')">Yesterday</button>
+              <button type="button" data-search-range="week" aria-pressed="false" onclick="setSearchRange('week')">This week</button>
+              <button type="button" data-search-range="month" aria-pressed="false" onclick="setSearchRange('month')">This month</button>
+            </div>
           </div>
-          <div class="search-quick"><div class="record-scope workspace-segments" role="group" aria-label="Record ownership"><button type="button" data-scope="all" class="active" aria-pressed="true" onclick="setScope('all')">All records</button><button type="button" data-scope="mine" aria-pressed="false" onclick="setScope('mine')">My records</button></div><div class="search-presets"><button type="button" data-search-range="today" onclick="setSearchRange('today')">Today</button><button type="button" data-search-range="yesterday" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" data-search-range="week" onclick="setSearchRange('week')">This week</button><button type="button" data-search-range="month" onclick="setSearchRange('month')">This month</button></div><button type="button" class="search-reset" onclick="clearSearch()"><span class="ph ph-arrow-counter-clockwise"></span>Reset filters</button></div>
+          <div class="record-filter-line">
+            <div class="record-unit-search search-input"><span class="ph ph-magnifying-glass" aria-hidden="true"></span><input type="text" id="search-unit" aria-label="Search by unit number" placeholder="Search unit number" autocomplete="off" oninput="renderSearch()"></div>
+            <div class="record-date-range" role="group" aria-label="Service date range">
+              <span class="ph ph-calendar-blank" aria-hidden="true"></span>
+              <input type="hidden" id="search-from"><button type="button" class="workspace-date" id="search-from-trigger" aria-label="From date" data-calendar-target="search-from" data-placeholder="From date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span data-calendar-label>From date</span></button>
+              <span class="ph ph-arrow-right" aria-hidden="true"></span>
+              <input type="hidden" id="search-to"><button type="button" class="workspace-date" id="search-to-trigger" aria-label="To date" data-calendar-target="search-to" data-placeholder="To date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span data-calendar-label>To date</span><span class="ph ph-caret-down" aria-hidden="true"></span></button>
+            </div>
+            <div class="record-type-select">
+              <label class="record-visually-hidden" for="search-type-select">Equipment type</label>
+              <select id="search-type-select" class="workspace-select" onchange="setSearchType(this.value)"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select>
+            </div>
+            <button type="button" class="record-reset" onclick="clearSearch()" title="Reset all filters"><span class="ph ph-arrow-counter-clockwise" aria-hidden="true"></span>Reset</button>
+          </div>
         </div>
         <div class="search-results-head"><div><strong id="search-results-title">Records</strong></div><div class="search-stat-grid" aria-label="Result totals"><div><strong id="search-count" aria-live="polite">0</strong><span>Records</span></div><div><strong id="search-units">0</strong><span>Units</span></div><div><strong id="search-trucks">0</strong><span>Trucks</span></div><div><strong id="search-reefers">0</strong><span>Reefers</span></div></div></div>
         <div id="search-results"></div>
@@ -196,7 +215,7 @@
             <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
             <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
             <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-            <div class="settings-line"><span>App version</span><strong data-build>32</strong></div>
+            <div class="settings-line"><span>App version</span><strong data-build>33</strong></div>
             <div class="settings-line settings-signout-row"><span>Session</span><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
           </section>
         </div>
@@ -205,7 +224,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=32"></script>
+<script src="js/app.js?v=33"></script>
 </body>
 </html>
 

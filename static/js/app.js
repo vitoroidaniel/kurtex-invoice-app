@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '32';
+const APP_BUILD = '33';
 
 let user = null;
 let entries = [];
@@ -625,6 +625,8 @@ async function deleteEntry(id){
 
 function setSearchType(type){
   searchType=type;
+  const equipmentSelect=document.getElementById('search-type-select');
+  if(equipmentSelect){equipmentSelect.value=type;syncWorkspaceSelect(equipmentSelect);}
   document.querySelectorAll('[data-search-type]').forEach(el=>{const active=el.dataset.searchType===type;el.classList.toggle('active',active);if(el.tagName==='BUTTON')el.setAttribute('aria-pressed',String(active));});
   renderSearch();
 }
@@ -852,6 +854,7 @@ function updateWorkspaceDateLabels(){
     const label=btn.querySelector('[data-calendar-label]');
     label.textContent=value?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):btn.dataset.placeholder;
     label.classList.toggle('is-placeholder',!value);
+    if(btn.id==='search-from-trigger'||btn.id==='search-to-trigger')btn.setAttribute('aria-label',value?btn.dataset.placeholder+': '+label.textContent:btn.dataset.placeholder);
   });
   const from=document.getElementById('search-from')?.value||'',to=document.getElementById('search-to')?.value||'';
   document.querySelectorAll('[data-search-range]').forEach(btn=>{

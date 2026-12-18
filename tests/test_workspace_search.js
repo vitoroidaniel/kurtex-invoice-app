@@ -46,5 +46,22 @@ assert.ok(home.includes('entry-classic'));
 let prev=-1;
 for(const marker of originalOrder){const position=home.indexOf(marker);assert.ok(position>prev,marker+' must follow the original entry order');prev=position;}
 assert.ok(!home.includes('recent-records'));
+const toolbar=html.slice(html.indexOf('class="search-panel records-toolbar"'),html.indexOf('class="search-results-head"'));
+assert.ok(toolbar.includes('class="record-tabs"'));
+assert.ok(toolbar.includes('class="record-date-range"'));
+assert.ok(toolbar.includes('id="search-type-select"'));
+assert.ok(toolbar.includes('onchange="setSearchType(this.value)"'));
+assert.equal((toolbar.match(/data-search-range=/g)||[]).length,4);
+assert.ok(toolbar.includes('onclick="clearSearch()"'));
+// Equipment changes and reset synchronize the native value and custom display.
+vm.runInContext(src.slice(src.indexOf('function setSearchType(type)'),src.indexOf('function chicagoCalendarDate()'))+';function syncWorkspaceSelect(el){el.synced=el.value;}',ctx);
+values['search-type-select']={value:'all',synced:'all'};
+vm.runInContext("setSearchType('R')",ctx);
+assert.equal(values['search-type-select'].value,'R');
+assert.equal(values['search-type-select'].synced,'R');
+vm.runInContext('clearSearch()',ctx);
+assert.equal(values['search-type-select'].value,'all');
+assert.equal(values['search-type-select'].synced,'all');
+
 
 console.log('Merged records: date presets, month lengths, constraints, filtering and reset passed');

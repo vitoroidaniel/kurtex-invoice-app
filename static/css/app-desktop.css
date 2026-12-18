@@ -558,8 +558,9 @@ html[data-theme="dark"] .side-navbtn.active:not(.side-create){color:var(--white)
 .side-logout .ph{font-size:18px;}
 .side-navbtn:focus-visible,.side-logout:focus-visible{outline:2px solid var(--red);outline-offset:2px;}
 
-/* Original entry workflow in the modern workspace: single column, no centered card. */
-#screen-add .entry-classic{width:100%;max-width:540px;margin:0;border:0;background:transparent;padding:8px 0 22px;}
+/* Original entry workflow, centered on the open workspace. */
+#screen-add.active{display:flex;justify-content:center;align-items:center;min-height:100%;overflow:visible;}
+#screen-add .entry-classic{width:100%;max-width:540px;margin:auto;border:0;background:transparent;padding:8px 0 22px;}
 #screen-add .entry-classic .field{margin:0 0 22px;}
 #screen-add .entry-classic .field-label{font:500 13px/1.4 var(--fb);color:var(--white);margin:0 0 8px;}
 #screen-add .entry-classic input[type=text],#screen-add .entry-classic input[type=number],#screen-add .entry-classic .workspace-date{height:44px;width:100%;font:400 14px var(--fb);border-color:var(--border-2);border-radius:7px;padding:0 12px;background:var(--surface);}
@@ -576,17 +577,43 @@ html[data-theme="dark"] .side-navbtn.active:not(.side-create){color:var(--white)
 #screen-add .entry-classic .add-record-btn{height:40px;min-width:140px;width:auto;margin:0;}
 html[data-theme="dark"] #screen-add .entry-classic .chip.active{color:#ff8a9c;}
 
-/* Records is a single table backed by one combined search/scope filter. */
+/* Records: ownership tabs and quiet date shortcuts above a single filter bar. */
 #screen-list.active{height:auto;overflow:visible;min-height:0;}
-#screen-list .search-panel{margin-bottom:16px;}
-#screen-list .search-quick{justify-content:flex-start;gap:12px;flex-wrap:wrap;}
-#screen-list .search-quick .record-scope{height:32px;display:grid;grid-template-columns:1fr 1fr;gap:2px;flex:none;padding:2px;}
-#screen-list .search-quick .record-scope button{min-width:86px;padding:0 8px;height:100%;border:1px solid transparent;background:transparent;border-radius:5px;}
-#screen-list .search-quick .record-scope button.active{border-color:var(--border);background:var(--surface);color:var(--red);}
-#screen-list .search-quick .record-scope button:hover{border-color:var(--border);}
-#screen-list .search-quick .search-reset{margin-left:auto;}
+#screen-list .records-toolbar{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--border);}
+.records-toolbar-top{display:flex;align-items:stretch;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:14px;}
+.record-tabs,.record-presets{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
+.record-tabs button,.record-presets button,.record-reset{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;font:500 13px var(--fb);color:var(--dim);background:transparent;border:0;box-shadow:none;}
+.record-tabs button{height:42px;padding:0 12px;position:relative;}
+.record-tabs button:first-child{padding-left:0;}
+.record-tabs button.active{color:var(--white);font-weight:600;}
+.record-tabs button.active::after{content:"";position:absolute;bottom:-1px;left:12px;right:12px;height:2px;background:var(--red);border-radius:2px 2px 0 0;}
+.record-tabs button:first-child::after{left:0;}
+.record-presets{gap:2px;padding:4px 0;}
+.record-presets button{height:30px;padding:0 10px;border-radius:5px;font-size:12px;}
+.record-presets button.active{background:var(--surface-3);color:var(--white);font-weight:600;}
+.record-tabs button:hover,.record-presets button:hover,.record-reset:hover{color:var(--white);}
+.record-presets button:hover{background:var(--surface-2);}
+.record-filter-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0;}
+.record-filter-line .record-unit-search{flex:1 1 220px;min-width:180px;max-width:380px;height:38px;border-color:var(--border);border-radius:7px;}
+.record-date-range{flex:0 1 330px;min-width:280px;max-width:360px;height:38px;display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:0 9px;}
+.record-date-range>.ph{color:var(--faint);font-size:16px;flex:none;}
+.record-date-range>.ph-arrow-right{font-size:13px;}
+.record-date-range .workspace-date{height:30px;flex:1 1 0;width:0;min-width:0;padding:0 5px;border:0;background:transparent;border-radius:4px;font:400 12px var(--fb);gap:4px;}
+.record-date-range .workspace-date:hover{background:var(--surface-2);}
+.record-date-range .workspace-date:focus-visible,.record-date-range .workspace-date[aria-expanded=true]{background:var(--surface-2);outline:2px solid var(--red);outline-offset:-1px;box-shadow:none;}
+.record-date-range .workspace-date>.ph{font-size:11px;}
+.record-type-select{flex:0 0 152px;min-width:0;}
+.record-type-select .custom-select-trigger,.record-type-select select{height:38px;border-color:var(--border);font-size:12px;}
+.record-type-select .custom-select-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.record-reset{height:38px;padding:0 9px;margin-left:auto;border-radius:6px;font-size:12px;}
+.record-reset .ph{font-size:16px;}
+.record-reset:hover{background:var(--surface-2);}
+.record-tabs button:focus-visible,.record-presets button:focus-visible,.record-reset:focus-visible{outline:2px solid var(--red);outline-offset:1px;}
+.record-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 #screen-list .search-results-head{margin-bottom:12px;}
-html[data-theme="dark"] #screen-list .record-scope button.active{color:#ff8a9c;}
+@media(max-width:1050px){.record-filter-line .record-unit-search{max-width:none;}.record-date-range{flex:1 1 280px;max-width:none;}.record-reset{margin-left:0;}}
+@media(max-width:760px){.records-toolbar-top{gap:4px;}.record-presets{padding-top:0;}.record-date-range{min-width:245px;}.record-type-select{flex:1 1 145px;}.record-filter-line .record-unit-search{min-width:145px;}.record-reset{margin-left:auto;}}
+@media(max-width:520px){.record-date-range{flex-basis:100%;min-width:0;}.record-presets button{padding:0 6px;}.record-tabs button{padding-right:8px;}}
 
 /* Settings: two uncluttered sections, no nested cards or duplicated headings. */
 #screen-settings .settings-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;max-width:1080px;padding:6px 0 0;}
@@ -605,6 +632,6 @@ html[data-theme="dark"] #screen-list .record-scope button.active{color:#ff8a9c;}
 .settings-signout-row .workspace-signout{background:transparent;border:0;color:var(--red);padding:0 4px;}
 .settings-signout-row .workspace-signout:hover{text-decoration:underline;}
 @media(max-width:1100px){#app{grid-template-columns:208px minmax(0,1fr);}.sidebar{padding:19px 11px 10px;}#screen-settings .settings-layout{gap:26px;}}
-@media(max-width:940px){#screen-settings .settings-layout{grid-template-columns:1fr;gap:26px;}.settings-pane{max-width:620px;}#screen-list .search-quick .search-reset{margin-left:0;}}
+@media(max-width:940px){#screen-settings .settings-layout{grid-template-columns:1fr;gap:26px;}.settings-pane{max-width:620px;}}
 
 html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
