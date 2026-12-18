@@ -1,0 +1,73 @@
+/* OILLOG agent sign-in. Isolated from the authenticated workspace and admin portal. */
+#screen-login{
+  --login-text:#202326;--login-muted:#63676a;--login-line:#dce0df;
+  --login-field:#f8f9f8;--login-paper:#fff;--login-accent:#b90e2b;
+  background:var(--login-paper);color:var(--login-text);font-family:Inter,system-ui,sans-serif;
+  padding:0;min-width:0;text-align:left;
+}
+html[data-theme=dark] #screen-login{
+  --login-text:#f1f2f3;--login-muted:#aeb3b6;--login-line:#42464a;
+  --login-field:#24272a;--login-paper:#181a1c;--login-accent:#d31b3c;
+}
+body:has(#screen-login.active) #app[data-layout=desktop] .content{padding:0;overflow:hidden}
+#app[data-layout=desktop] #screen-login.active{
+  display:grid;grid-template-columns:minmax(390px,44%) minmax(0,1fr);
+  width:100%;height:100%;min-height:0;align-items:stretch;flex:1;overflow:hidden;
+}
+.login-visual{
+  background-color:#252a2d;
+  background-image:linear-gradient(180deg,rgba(15,18,20,.04),rgba(15,18,20,.18)),url('/images/login-fleet.webp');
+  background-size:cover;background-position:49% center;
+}
+#app[data-layout=desktop] .login-visual{grid-column:2;grid-row:1;margin:12px 12px 12px 0;border-radius:13px}
+.login-panel{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;overflow:auto;padding:44px 40px;overscroll-behavior:contain}
+#app[data-layout=desktop] .login-panel{grid-column:1;grid-row:1}
+#screen-login .login-card{width:100%;max-width:350px;margin:auto 0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;text-align:left}
+#screen-login .login-title{font:800 26px/1 Inter,system-ui,sans-serif;letter-spacing:-1.5px;margin:0 0 36px;color:var(--login-text)}
+#screen-login .login-title span{color:var(--login-accent)}
+#screen-login h1{font:650 30px/1.2 Inter,system-ui,sans-serif;letter-spacing:-1.1px;margin:0 0 28px;color:var(--login-text)}
+#screen-login .login-form{display:flex;flex-direction:column;gap:18px;text-align:left}
+#screen-login .login-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+#screen-login .login-field>label{font:550 13px/1.4 Inter,system-ui,sans-serif;color:var(--login-text)}
+#screen-login .login-field input{
+  color:var(--login-text);background:var(--login-field);border:1px solid var(--login-line);
+  border-radius:8px;font:400 14px/1.4 Inter,system-ui,sans-serif;padding:0 14px;min-height:51px;width:100%;outline:0;
+  transition:border-color .15s,background-color .15s,box-shadow .15s;
+}
+#screen-login .login-field input::placeholder{color:var(--login-muted);opacity:.85}
+#screen-login .login-field input:focus{border-color:var(--login-muted);box-shadow:0 0 0 3px color-mix(in srgb,var(--login-muted) 12%,transparent);background:var(--login-paper)}
+#screen-login .login-password-control{position:relative;display:flex;align-items:center}
+#screen-login .login-password-control input{padding-right:92px}
+#screen-login .login-password-toggle{
+  border:0;position:absolute;right:6px;top:5px;bottom:5px;background:transparent;color:var(--login-muted);display:flex;align-items:center;gap:6px;
+  padding:0 9px;font:500 12px/1 Inter,system-ui,sans-serif;cursor:pointer;border-radius:5px;
+}
+#screen-login .login-password-toggle .ph{font-size:17px}
+#screen-login .login-password-toggle:hover{color:var(--login-text);background:color-mix(in srgb,var(--login-muted) 8%,transparent)}
+#screen-login .login-remember{position:relative;display:flex;align-items:center;gap:10px;margin:0;min-height:30px;cursor:pointer;color:var(--login-muted);font:500 13px/1.4 Inter,system-ui,sans-serif}
+#screen-login .login-remember input{position:absolute;width:20px!important;height:20px!important;min-height:20px!important;padding:0;margin:0;opacity:0;cursor:pointer;z-index:1}
+.login-check{width:20px;height:20px;flex:0 0 20px;border:1.5px solid var(--login-muted);border-radius:5px;background:var(--login-paper);display:grid;place-items:center;transition:background-color .15s,border-color .15s}
+.login-remember input:checked+.login-check{background:var(--login-accent);border-color:var(--login-accent)}
+.login-remember input:checked+.login-check::after{content:"";width:9px;height:5px;border-left:2px solid white;border-bottom:2px solid white;transform:translateY(-1px) rotate(-45deg)}
+.login-remember input:focus-visible+.login-check{outline:2px solid var(--login-muted);outline-offset:3px}
+#screen-login .login-form .btn-primary{min-height:49px;width:100%;background:var(--login-accent);border:0;border-radius:8px;color:#fff;font:600 14px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:12px 16px;margin-top:2px}
+#screen-login .login-form .btn-primary:hover{filter:brightness(.92)}
+#screen-login .login-form .btn-primary:disabled{opacity:.65;cursor:wait}
+#screen-login .login-mfa-back{background:transparent;border:0;color:var(--login-muted);font:500 13px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:10px}
+#screen-login .login-error{margin:0 0 18px;border:0;color:var(--login-accent);font:500 13px/1.45 Inter,system-ui,sans-serif}
+html[data-theme=dark] #screen-login .login-error{color:#ff91a2}
+#screen-login .saved-account-picker{margin:0 0 18px}
+#app[data-layout=mobile] #screen-login.active{
+  display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;overflow:auto;min-height:0;padding:0 0 env(safe-area-inset-bottom);
+}
+#app[data-layout=mobile] .login-visual{width:auto;flex:0 0 clamp(140px,28vh,240px);min-height:140px;margin:10px 10px 0;border-radius:10px;background-position:center 52%}
+#app[data-layout=mobile] .login-panel{padding:30px 28px 32px;flex:1 0 auto;overflow:visible;justify-content:flex-start}
+#app[data-layout=mobile] #screen-login .login-card{margin:auto 0;max-width:420px}
+#app[data-layout=mobile] #screen-login .login-title{margin-bottom:24px;font-size:24px}
+#app[data-layout=mobile] #screen-login h1{font-size:27px;margin-bottom:23px}
+#app[data-layout=mobile] #screen-login .login-field input{font-size:16px!important}
+@media(max-height:610px) and (orientation:landscape){
+  #app[data-layout=mobile] .login-visual{flex-basis:110px;min-height:110px}
+  #app[data-layout=mobile] .login-panel{padding-top:20px}
+}
+@media(prefers-reduced-motion:reduce){#screen-login .login-field input,#screen-login .login-check{transition:none}}

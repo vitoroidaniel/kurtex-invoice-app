@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '44';
+const APP_BUILD = '45';
 
 let user = null;
 let entries = [];
@@ -157,7 +157,7 @@ const LOGIN_ERROR_MESSAGES = {
   missing_fields: 'Enter your username and password.',
   invalid_credentials: 'Incorrect username or password.',
   network_error: 'Could not reach the server. Try again.',
-  forbidden_role: 'Use an agent account here. Administrator accounts sign in at /admin.',
+  forbidden_role: 'This account cannot sign in here. Use an agent account.',
   invalid_code: 'Invalid or already used code.',
   challenge_expired: 'Verification expired. Sign in again.',
   rate_limited: 'Too many attempts. Try again in a few minutes.',
@@ -175,24 +175,43 @@ function clearLoginError(){
 
 let mainMfaPending=false;
 const mainLoginForm=document.getElementById('login-form');
+const mainPassword=document.getElementById('l-password');
+const mainPasswordToggle=document.getElementById('l-password-toggle');
+function setPasswordVisibility(visible){
+  mainPassword.type=visible?'text':'password';
+  if(!mainPasswordToggle)return;
+  const label=visible?'Hide password':'Show password';
+  mainPasswordToggle.setAttribute('aria-label',label);
+  mainPasswordToggle.setAttribute('aria-pressed',String(visible));
+  mainPasswordToggle.title=label;
+  mainPasswordToggle.querySelector('.ph').className='ph ph-eye'+(visible?'-slash':'');
+  mainPasswordToggle.querySelector('.password-toggle-text').textContent=visible?'Hide':'Show';
+}
+mainPasswordToggle?.addEventListener('click',()=>setPasswordVisibility(mainPassword.type==='password'));
+mainLoginForm.addEventListener('reset',()=>setPasswordVisibility(false));
 const mainMfaField=document.createElement('input');
-mainMfaField.id='l-mfa-code';mainMfaField.placeholder='Authenticator or recovery code';
-mainMfaField.autocomplete='one-time-code';mainMfaField.classList.add('hidden');
+mainMfaField.id='l-mfa-code';mainMfaField.placeholder='Enter your code';
+mainMfaField.autocomplete='one-time-code';mainMfaField.disabled=true;
 mainMfaField.setAttribute('aria-label','Authenticator or recovery code');
+const mainMfaGroup=document.createElement('div');mainMfaGroup.className='login-field hidden';
+const mainMfaLabel=document.createElement('label');mainMfaLabel.htmlFor=mainMfaField.id;mainMfaLabel.textContent='Authenticator or recovery code';
+mainMfaGroup.append(mainMfaLabel,mainMfaField);
 const mainMfaBack=document.createElement('button');
-mainMfaBack.type='button'; mainMfaBack.className='btn hidden'; mainMfaBack.textContent='Back to sign in';
+mainMfaBack.type='button'; mainMfaBack.className='btn login-mfa-back hidden'; mainMfaBack.textContent='Back to sign in';
 const mainLoginSubmit=mainLoginForm.querySelector('button[type=submit]');
-mainLoginForm.insertBefore(mainMfaField,mainLoginSubmit);
+mainLoginForm.insertBefore(mainMfaGroup,mainLoginSubmit);
 mainLoginForm.append(mainMfaBack);
 function mainMfaScreen(active){
   mainMfaPending=active;
+  setPasswordVisibility(false);
   for(const id of ['l-username','l-password']){
-    const f=document.getElementById(id);f.classList.toggle('hidden',active);f.required=!active;f.disabled=active;
+    const f=document.getElementById(id);(f.closest('.login-field')||f).classList.toggle('hidden',active);f.required=!active;f.disabled=active;
   }
-  mainMfaField.classList.toggle('hidden',!active);mainMfaField.required=active;mainMfaField.disabled=!active;
+  mainMfaGroup.classList.toggle('hidden',!active);mainMfaField.required=active;mainMfaField.disabled=!active;
   mainMfaBack.classList.toggle('hidden',!active);
   document.getElementById('main-remember-row')?.classList.toggle('hidden',active);
   mainLoginSubmit.textContent=active?'Verify':'Sign in';
+  const heading=document.getElementById('login-heading');if(heading)heading.textContent=active?'Verify your identity':'Sign in';
   mainMfaField.value='';
   if(active)mainMfaField.focus();
 }
@@ -251,7 +270,7 @@ function forceRelogin(msg){
   localStorage.removeItem(USER_KEY); user = null;
   stopSync();
   setAuthed(false);
-  document.getElementById('login-form').reset();
+  mainMfaScreen(false);document.getElementById('login-form').reset();
   showScreen('login');
   toast(msg || 'Session expired — please sign in again');
 }

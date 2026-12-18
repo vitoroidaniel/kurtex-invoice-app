@@ -3,15 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OILLOG — Web Console</title>
+<title>OILLOG</title>
 <meta name="theme-color" content="#253C6D">
 <link rel="icon" href="icons/icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=44">
-<link rel="stylesheet" href="css/app-desktop.css?v=44">
-<link rel="stylesheet" href="/css/dialogs.css?v=44">
+<link rel="stylesheet" href="css/app-base.css?v=45">
+<link rel="stylesheet" href="css/app-desktop.css?v=45">
+<link rel="stylesheet" href="/css/dialogs.css?v=45">
+<link rel="stylesheet" href="/css/app-login.css?v=45">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -122,19 +123,29 @@
 
       <!-- ─ Login ─────────────────────────────────────────── -->
       <section class="screen active" id="screen-login">
-        <div class="login-card">
-          <div class="login-title">OIL<span>LOG</span></div>
-          <div class="login-tag">WEB CONSOLE</div>
-          <div class="login-sub">Sign in to log oil changes and review the yard list.</div>
-          <div id="login-error" class="login-error hidden"></div>
-          <div id="saved-account-picker" class="saved-account-picker hidden" aria-label="Remembered accounts"></div>
-          <form id="login-form" class="login-form" onsubmit="return false;">
-            <input type="text" id="l-username" placeholder="Username" autocomplete="username" required>
-            <input type="password" id="l-password" placeholder="Password" autocomplete="current-password" required>
-            <label class="login-remember" id="main-remember-row"><input type="checkbox" id="l-remember"> <span>Remember this account for 30 days</span></label>
-            <button type="submit" class="btn btn-primary"><span class="ph ph-sign-in"></span>Sign in</button>
-          </form>
-          <p class="muted">Agent accounts are created by the administrator. <a class="admin-login-link" href="/admin">Admin sign-in</a></p>
+        <div class="login-visual" aria-hidden="true"></div>
+        <div class="login-panel">
+          <div class="login-card">
+            <div class="login-title" aria-label="OILLOG">OIL<span>LOG</span></div>
+            <h1 id="login-heading">Sign in</h1>
+            <div id="login-error" class="login-error hidden" role="alert"></div>
+            <div id="saved-account-picker" class="saved-account-picker hidden" aria-label="Remembered accounts"></div>
+            <form id="login-form" class="login-form" onsubmit="return false;">
+              <div class="login-field">
+                <label for="l-username">Username</label>
+                <input type="text" id="l-username" placeholder="Enter username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+              </div>
+              <div class="login-field">
+                <label for="l-password">Password</label>
+                <div class="login-password-control">
+                  <input type="password" id="l-password" placeholder="Enter password" autocomplete="current-password" required>
+                  <button type="button" class="login-password-toggle" id="l-password-toggle" aria-label="Show password" aria-controls="l-password" aria-pressed="false" title="Show password"><span class="ph ph-eye" aria-hidden="true"></span><span class="password-toggle-text">Show</span></button>
+                </div>
+              </div>
+              <label class="login-remember" id="main-remember-row"><input type="checkbox" id="l-remember"><span class="login-check" aria-hidden="true"></span><span>Remember me for 30 days</span></label>
+              <button type="submit" class="btn btn-primary">Sign in</button>
+            </form>
+          </div>
         </div>
       </section>
 
@@ -352,12 +363,12 @@
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script src="/js/dialogs.js?v=44"></script>
-<script src="js/app.js?v=44"></script>
-<script src="js/main-security.js?v=44"></script>
-<script src="js/workspace-header.js?v=44"></script>
-<script src="/js/saved-accounts.js?v=44"></script>
-<script src="/js/planning.js?v=44"></script>
+<script src="/js/dialogs.js?v=45"></script>
+<script src="js/app.js?v=45"></script>
+<script src="js/main-security.js?v=45"></script>
+<script src="js/workspace-header.js?v=45"></script>
+<script src="/js/saved-accounts.js?v=45"></script>
+<script src="/js/planning.js?v=45"></script>
 </body>
 </html>
 
