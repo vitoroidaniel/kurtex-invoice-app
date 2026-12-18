@@ -331,3 +331,11 @@ button.unit-history-link{border:0;background:none;padding:0;color:inherit;font:i
 .unit-service-state.status-over>span{background:var(--red);}
 
 .bottomnav-inner>.navbtn,.bottomnav-inner>.navslot{flex:1 1 0;min-width:0;}
+
+#screen-settings .settings-layout{display:grid;gap:15px;}
+#screen-settings .settings-column{gap:15px;}
+#screen-settings .settings-pane{padding:16px;}
+#screen-settings .settings-line input,#screen-settings .settings-line select{width:54%;}
+#screen-settings .account-security form{padding-left:0;}
+#screen-settings .agent-session{gap:9px;}
+#screen-settings .agent-session .security-action{min-width:65px;}

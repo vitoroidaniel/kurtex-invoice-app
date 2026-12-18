@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '36';
+const APP_BUILD = '37';
 
 let user = null;
 let entries = [];
@@ -216,6 +216,7 @@ function setAuthed(on){
 async function logout(){
   if(!confirm('Are you sure you want to logout?')) return;
   try { await api('POST', '/logout'); } catch(e) { toast('Could not sign out. Try again.'); return; }
+  activityLoaded=false;lastActivityRender=null;activityEntries=[];lastUnitsRender=null;
   localStorage.removeItem(USER_KEY); user = null;
   stopSync();
   setAuthed(false);
@@ -224,6 +225,7 @@ async function logout(){
 }
 
 function forceRelogin(msg){
+  activityLoaded=false;lastActivityRender=null;activityEntries=[];lastUnitsRender=null;
   // Server session is gone (expired / secret changed / cookie dropped) —
   // clear the stale local user and return to the login screen.
   localStorage.removeItem(USER_KEY); user = null;
@@ -297,7 +299,7 @@ async function enterApp(){
     chipNames.forEach(n => { n.textContent = user ? user.name : '—'; });
   }
   document.getElementById('s-name').value = user ? user.name : '';
-  document.getElementById('settings-login-method').textContent = user ? (isDesktop()?'Username and password':'Account ('+user.name+')') : '—';
+  document.getElementById('settings-login-method').textContent = user ? 'Username and password' : '—';
   const usernameEl=document.getElementById('settings-username');if(usernameEl)usernameEl.textContent=user?.username||'—';
   const settingsRole=document.getElementById('settings-role');if(settingsRole)settingsRole.textContent=user?.role==='agent'?'Agent':'—';
   setAuthed(true);
@@ -335,13 +337,27 @@ const SCREEN_META = {
   login:    { title:'Sign in',         sub:'' },
 };
 
+// Animate only visible content, never delay rendering or replay unchanged sync results.
+function animateResults(node){
+  if(!node?.animate || !node.closest?.('.screen.active') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  node.getAnimations?.().filter(a=>a.id==='oillog-results').forEach(a=>a.cancel());
+  const anim=node.animate([{opacity:.55,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'cubic-bezier(.2,.75,.25,1)'});
+  anim.id='oillog-results';
+}
+function loadingRows(count=4){
+  return '<div class="loading-placeholder" role="status" aria-label="Loading">'+Array.from({length:count},()=>'<div class="loading-row" aria-hidden="true"><span class="loading-bar"></span><span class="loading-bar"></span><span class="loading-bar"></span><span class="loading-bar"></span></div>').join('')+'</div>';
+}
 function showScreen(name){
   if(name==='search')name='list';
   if(isDesktop()&&!document.getElementById('edit-record-overlay')?.classList.contains('hidden'))closeEditModal();
   closeWorkspaceCalendar(false);
   closeWorkspaceSelect(false);
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  document.getElementById('screen-'+name).classList.add('active');
+  const target=document.getElementById('screen-'+name);
+  if(!target)return;
+  const changed=!target.classList.contains('active');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active','screen-enter'));
+  target.classList.add('active');
+  if(changed&&name!=='login'){target.classList.add('screen-enter');target.addEventListener('animationend',()=>target.classList.remove('screen-enter'),{once:true});}
   if(isDesktop())document.querySelector('.content')?.scrollTo(0,0);
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
   document.querySelectorAll('.side-navbtn').forEach(b=>{const active=b.dataset.screen===name;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -576,6 +592,7 @@ function renderList(){
   const sig=JSON.stringify(filtered)+JSON.stringify(readOfflineQueue().map(row=>[row.id,row.syncError]));
   if(lastRecordRender===sig&&container.firstChild)return;
   lastRecordRender=sig;
+  animateResults(container);
   if(filtered.length===0){
     container.innerHTML = isDesktop()
       ? `<div class="table-empty"><span class="ph ph-tray"></span><p>No matching records.<br>Change your filters or add an oil change.</p></div>`
@@ -723,9 +740,14 @@ function getSearchResults(){
 }
 function renderSearch(){renderList();}
 async function exportSearchXLSX(){return exportXLSX();}
+let activityLoaded=false, activityLoading=false, lastActivityRender=null;
 async function loadActivity(){
-  const box=document.getElementById('activity-list'); if(!box)return;
-  try{ activityEntries=await api('GET','/api/activity'); renderActivity(); }catch(e){ box.innerHTML='<div class="table-empty"><span class="ph ph-warning"></span><p>Activity could not be loaded.</p></div>'; }
+  const box=document.getElementById('activity-list'); if(!box || activityLoading)return;
+  activityLoading=true;box.setAttribute('aria-busy','true');
+  if(activityLoaded)renderActivity();else box.innerHTML=loadingRows(6);
+  try{ activityEntries=await api('GET','/api/activity');activityLoaded=true;renderActivity(); }
+  catch(e){if(!activityLoaded)box.innerHTML='<div class="table-empty"><span class="ph ph-warning"></span><p>Activity could not be loaded.</p><button class="btn activity-more" type="button" onclick="loadActivity()">Retry</button></div>';else toast('Could not refresh activity');}
+  finally{activityLoading=false;box.removeAttribute('aria-busy');}
 }
 function activityDateISO(ts){
   if(!ts) return '';
@@ -796,7 +818,10 @@ function renderActivity(){
   const box=document.getElementById('activity-list'); if(!box)return;
   const sig=JSON.stringify(['activity-unit','activity-action','activity-from','activity-to'].map(id=>document.getElementById(id)?.value||''));
   if(sig!==activityFilterSignature){activityLimit=100;activityFilterSignature=sig;}
+  if(activityLoading&&!activityLoaded)return;
   const rows=getActivityResults();
+  const renderSig=JSON.stringify([sig,activityLimit,isDesktop(),rows]);
+  if(lastActivityRender===renderSig&&box.firstChild)return;lastActivityRender=renderSig;animateResults(box);
   const counts={total:rows.length,added:0,edited:0,deleted:0};
   rows.forEach(a=>{if(a.action==='deleted_all')counts.deleted++;else if(['added','edited','deleted'].includes(a.action))counts[a.action]++;});
   ['total','added','edited','deleted'].forEach(k=>{const el=document.getElementById('activity-'+k);if(el)el.textContent=counts[k];});
@@ -930,12 +955,15 @@ function setUnitStatus(status){unitStatusFilter=status;renderUnitsPage();}
 function resetUnitFilters(){
   document.getElementById('units-query').value='';document.getElementById('units-type').value='all';syncWorkspaceSelect(document.getElementById('units-type'));setUnitStatus('all');
 }
+let lastUnitsRender=null;
 function renderUnitsPage(){
   const box=document.getElementById('units-results');if(!box)return;
   const q=(document.getElementById('units-query')?.value||'').trim().toLowerCase(),type=document.getElementById('units-type')?.value||'all';
   document.querySelectorAll('[data-unit-status]').forEach(btn=>{const active=btn.dataset.unitStatus===unitStatusFilter;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));});
   const rows=unitDirectory(entries,unitProfiles,serviceIntervals).filter(u=>(type==='all'||u.type===type)&&u.unit.toLowerCase().includes(q)&&(unitStatusFilter==='all'||u.status===unitStatusFilter));
   setCount('units-total',rows.length);for(const status of ['over','warn','unknown'])setCount('units-'+status,rows.filter(u=>u.status===status).length);
+  const sig=JSON.stringify([q,type,unitStatusFilter,rows]);
+  if(lastUnitsRender===sig&&box.firstChild)return;lastUnitsRender=sig;animateResults(box);
   if(!rows.length){box.innerHTML='<div class="table-empty"><span class="ph ph-truck"></span><p>No matching units.</p></div>';return;}
   const label={ok:'Within interval',warn:'Due soon',over:'Overdue',unknown:'Unknown'};
   const value=(n,measure)=>n===null?'—':n.toLocaleString('en-US')+' '+unitSuffix(measure);
@@ -977,10 +1005,8 @@ function renderSettings(){
 }
 async function saveName(){
   const name = document.getElementById('s-name').value.trim() || user.name;
-  if(isDesktop()){
-    try{await api('POST','/auth/profile',{name});}
-    catch(e){document.getElementById('s-name').value=user.name;toast('Could not update name. Try again.');return;}
-  }
+  try{await api('POST','/auth/profile',{name});}
+  catch(e){document.getElementById('s-name').value=user.name;toast('Could not update name. Try again.');return;}
   user.name = name; saveUserLocal(user);
   document.querySelectorAll('.userchip-name').forEach(n => { n.textContent = user.name; });
   updateProfileInitials();
@@ -1176,7 +1202,7 @@ function setWorkspaceTheme(theme){
   const select=document.getElementById('settings-theme');if(select){select.value=value;syncWorkspaceSelect(select);}
   const button=document.getElementById('header-theme');if(button){button.setAttribute('aria-label',value==='dark'?'Switch to light theme':'Switch to dark theme');button.querySelector('.ph').className='ph ph-'+(value==='dark'?'sun':'moon');}
 }
-if(isDesktop())setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light');
+setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light');
 
 // ── Init ───────────────────────────────────────────────────────────────────
 (async function init(){

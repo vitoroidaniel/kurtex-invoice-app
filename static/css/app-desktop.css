@@ -671,3 +671,8 @@ html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
 .unit-service-state.status-warn>span{background:var(--amber);}
 .unit-service-state.status-over>span{background:var(--red);}
 .activity-more{display:block;margin:16px auto;background:var(--surface);border:1px solid var(--border);color:var(--white);}
+
+/* Keep security and profile in balanced, independent columns. */
+#screen-settings .settings-layout{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:22px;max-width:1440px;padding:4px 0 22px;}
+@media(max-width:1120px){#screen-settings .settings-layout{gap:16px;}#screen-settings .settings-pane{padding:17px;}}
+@media(max-width:900px){#screen-settings .settings-layout{grid-template-columns:1fr;}}

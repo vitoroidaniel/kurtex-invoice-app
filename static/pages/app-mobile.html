@@ -13,8 +13,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=36">
-<link rel="stylesheet" href="css/app-mobile.css?v=36">
+<link rel="stylesheet" href="css/app-base.css?v=37">
+<link rel="stylesheet" href="css/app-mobile.css?v=37">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -177,25 +177,39 @@
   <!-- ─ Settings ────────────────────────────────────────── -->
   <div class="screen" id="screen-settings">
     <div class="topbar"><div class="brand brand-short">SETTINGS</div></div>
-    <div class="card">
-      <div class="field" style="margin-bottom:0;">
-        <label class="field-label" for="s-name"><span class="ph ph-user"></span>Your name</label>
-        <input type="text" id="s-name" placeholder="ex. Mihai" onchange="saveName()">
-      </div>
-    </div>
-    <div class="card">
-      <div class="settings-row"><div class="l">Login</div><div class="r" id="settings-login-method">—</div></div>
-      <div class="settings-row"><div class="l">Your entries</div><div class="r" id="settings-total">0</div></div>
-      <div class="settings-row"><div class="l">Version</div><div class="r" data-build>16</div></div>
-    </div>
-          <section class="card account-security" id="agent-security" aria-labelledby="agent-security-title">
-            <h2 id="agent-security-title">Account security</h2><p id="agent-security-status" aria-live="polite">Loading…</p>
-            <details><summary>Change password</summary><form id="agent-password-form"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label><label id="agent-password-code">Authenticator or recovery code<input name="code" autocomplete="one-time-code"></label><button type="submit" class="btn security-action">Change password</button></form></details>
-            <details id="agent-mfa-details"><summary>Two-factor authentication</summary><form id="agent-mfa-start"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button type="submit" class="btn security-action">Set up 2FA</button></form><form id="agent-mfa-confirm" class="hidden"><p>Scan the QR code or enter this setup key in an authenticator app.</p><img id="agent-mfa-qr" width="160" height="160" alt="Authenticator QR code"><code id="agent-mfa-seed"></code><label>Six-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button type="submit" class="btn security-action">Enable 2FA</button></form><div id="agent-recovery" class="hidden"><p>Save these one-time recovery codes securely. They won't be shown again.</p><pre id="agent-recovery-codes"></pre></div></details>
-            <h3>Active sessions</h3><div id="agent-sessions"></div><p id="agent-security-feedback" role="status"></p>
-          </section>
-    <p class="muted small">Data is shared with the whole team — any entry added here appears in the admin panel.</p>
-    <button class="btn" style="border-color:var(--red);color:var(--red);background:transparent;" onclick="logout()"><span class="ph ph-sign-out"></span>Logout</button>
+<div class="settings-layout">
+ <div class="settings-column">
+  <section class="settings-pane" aria-labelledby="settings-profile-title">
+   <h2 id="settings-profile-title"><span class="ph ph-user-circle" aria-hidden="true"></span>Your profile</h2>
+   <div class="profile-summary"><div class="profile-avatar user-initials" aria-hidden="true">—</div><div><strong class="userchip-name">—</strong><span id="settings-role">Agent</span></div></div>
+   <div class="settings-line"><label for="s-name">Display name</label><input type="text" id="s-name" maxlength="80" onchange="saveName()" autocomplete="name"></div>
+   <div class="settings-line"><span>Username</span><strong id="settings-username">—</strong></div>
+   <div class="settings-line"><span>Sign-in method</span><strong id="settings-login-method">—</strong></div>
+  </section>
+  <section class="settings-pane" aria-labelledby="settings-preferences-title">
+   <h2 id="settings-preferences-title"><span class="ph ph-sliders-horizontal" aria-hidden="true"></span>Preferences</h2>
+   <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+   <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
+   <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>37</strong></div>
+  </section>
+ </div>
+ <div class="settings-column">
+  <section class="settings-pane account-security" id="agent-security" aria-labelledby="agent-security-title">
+   <h2 id="agent-security-title"><span class="ph ph-shield-check" aria-hidden="true"></span>Account security</h2>
+   <div id="agent-security-status" class="security-state" aria-live="polite">Checking security…</div>
+   <details><summary><span class="ph ph-lock-key" aria-hidden="true"></span><span>Change password<small>Update your sign-in password</small></span><span class="ph ph-caret-down settings-caret" aria-hidden="true"></span></summary><form id="agent-password-form"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label><label id="agent-password-code">Authenticator or recovery code<input name="code" autocomplete="one-time-code"></label><button type="submit" class="btn security-action">Change password</button></form></details>
+            <details id="agent-mfa-details"><summary><span class="ph ph-shield-check" aria-hidden="true"></span><span>Two-factor authentication<small id="agent-mfa-description">Protect your account with an authenticator app</small></span><span class="ph ph-caret-down settings-caret" aria-hidden="true"></span></summary><form id="agent-mfa-start"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button type="submit" class="btn security-action">Set up 2FA</button></form><form id="agent-mfa-confirm" class="hidden"><p>Scan the QR code or enter this setup key in an authenticator app.</p><img id="agent-mfa-qr" width="160" height="160" alt="Authenticator QR code"><code id="agent-mfa-seed"></code><label>Six-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button type="submit" class="btn security-action">Enable 2FA</button></form><div id="agent-recovery" class="hidden"><p>Save these one-time recovery codes securely. They won't be shown again.</p><pre id="agent-recovery-codes"></pre></div></details>
+            
+   <p id="agent-security-feedback" role="status"></p>
+  </section>
+  <section class="settings-pane account-security" aria-labelledby="agent-sessions-title">
+    <h2 id="agent-sessions-title"><span class="ph ph-devices" aria-hidden="true"></span>Active sessions <span id="agent-session-count" class="session-count"></span></h2>
+    <div id="agent-sessions" aria-live="polite"></div>
+    <div class="settings-session-footer"><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out" aria-hidden="true"></span>Sign out</button></div>
+  </section>
+ </div>
+</div>
   </div>
 
   <!-- ── Bottom navigation ───────────────────────────────── -->
@@ -217,8 +231,8 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="js/app.js?v=36"></script>
-<script src="js/main-security.js?v=36"></script>
+<script src="js/app.js?v=37"></script>
+<script src="js/main-security.js?v=37"></script>
 </body>
 </html>
 
