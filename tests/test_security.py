@@ -167,6 +167,16 @@ class AuthTest(unittest.TestCase):
         server._write_json("activity.json",[{"id":str(i),"timestamp":i} for i in range(501)])
         self.assertEqual(len(self.client.get("/api/activity").json),501)
         server._write_json("activity.json",[])
+    def test_notification_feed_access_and_order(self):
+        self.assertEqual(self.client.get("/api/notifications").status_code, 401)
+        self.post("/auth/password", username="agent", password="agentpass")
+        rows=[{"id":str(i),"timestamp":i,"description":"Synthetic event"} for i in range(40)]
+        server._write_json("activity.json",rows)
+        response=self.client.get("/api/notifications")
+        self.assertEqual(response.status_code,200)
+        self.assertEqual([r["timestamp"] for r in response.json],list(range(39,9,-1)))
+        self.assertEqual(len(server.load_activity()),40)
+
     def test_csrf_and_bootstrap(self):
         self.assertEqual(self.client.post("/admin/auth/recovery",json={"action":"list","key":self.key},headers={"Origin":"https://evil.example"}).status_code,403)
         server._save_passwords({"agent":server._load_passwords()["agent"]})

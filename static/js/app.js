@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '37';
+const APP_BUILD = '38';
 
 let user = null;
 let entries = [];
@@ -44,17 +44,19 @@ function enforceDeviceShell(){
 }
 function icons(){ /* Phosphor webfont — icons are pure CSS, nothing to re-render */ }
 
+const chicagoTimeFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit',hour12:true});
+const chicagoDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric'});
 function updateChicagoClock(){
-  const els = document.querySelectorAll('.chicago-time');
-  if(!els.length) return;
-  const now = new Date();
-  const time = new Intl.DateTimeFormat('en-US', {
-    timeZone:'America/Chicago', hour:'numeric', minute:'2-digit', second:'2-digit', hour12:true
-  }).format(now);
-  els.forEach(el => el.textContent = time + ' CT');
+  const now=new Date(),parts=chicagoTimeFormat.formatToParts(now);
+  const time=parts.filter(p=>['hour','minute','literal'].includes(p.type)).map(p=>p.value).join('').trim();
+  const period=parts.find(p=>p.type==='dayPeriod')?.value||'';
+  const clock=document.getElementById('chicago-time'),ampm=document.getElementById('chicago-period'),date=document.getElementById('chicago-date');
+  if(clock&&clock.textContent!==time)clock.textContent=time;
+  if(ampm&&ampm.textContent!==period)ampm.textContent=period;
+  const label=chicagoDateFormat.format(now);if(date&&date.textContent!==label)date.textContent=label;
 }
 updateChicagoClock();
-setInterval(updateChicagoClock, 1000);
+setInterval(updateChicagoClock, 10000);
 installOfflineListeners();
 
 function toast(msg){
@@ -211,6 +213,7 @@ function setAuthed(on){
   document.body.classList.toggle('is-authed', !!on);
   const nav = document.getElementById('bottomnav');
   if(nav) nav.classList.toggle('hidden', !on);
+  document.dispatchEvent(new CustomEvent('oillog-auth',{detail:on}));
 }
 
 async function logout(){
@@ -359,7 +362,7 @@ function showScreen(name){
   target.classList.add('active');
   if(changed&&name!=='login'){target.classList.add('screen-enter');target.addEventListener('animationend',()=>target.classList.remove('screen-enter'),{once:true});}
   if(isDesktop())document.querySelector('.content')?.scrollTo(0,0);
-  document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
+  document.querySelectorAll('.navbtn').forEach(b=>{const active=b.dataset.screen===name;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   document.querySelectorAll('.side-navbtn').forEach(b=>{const active=b.dataset.screen===name;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   // Desktop header reflects the active screen
   const meta = SCREEN_META[name];
@@ -857,8 +860,7 @@ function getVisibleList(){
   return filtered;
 }
 
-async function exportXLSX(){
-  const list = getVisibleList();
+async function exportXLSX(list = getVisibleList()){
   if(list.length===0){ toast('No records'); return; }
   const rows = [...list].sort((a,b)=>a.date.localeCompare(b.date));
 
@@ -1195,14 +1197,30 @@ window.addEventListener('resize',()=>{positionEditWindow();closeWorkspaceSelect(
 
 if(isDesktop())document.querySelectorAll('select.workspace-select').forEach(enhanceWorkspaceSelect);
 
-function setWorkspaceTheme(theme){
-  const value=theme==='dark'?'dark':'light';
+let themeSwitching=false;
+function applyWorkspaceTheme(value){
   document.documentElement.dataset.theme=value;
+  document.documentElement.style.colorScheme=value;
   localStorage.setItem('oillog_workspace_theme',value);
+  const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=value==='dark'?'#151617':'#ffffff';
   const select=document.getElementById('settings-theme');if(select){select.value=value;syncWorkspaceSelect(select);}
   const button=document.getElementById('header-theme');if(button){button.setAttribute('aria-label',value==='dark'?'Switch to light theme':'Switch to dark theme');button.querySelector('.ph').className='ph ph-'+(value==='dark'?'sun':'moon');}
 }
-setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light');
+function setWorkspaceTheme(theme,animate=true){
+  const value=theme==='dark'?'dark':'light',root=document.documentElement;
+  if(themeSwitching){const select=document.getElementById('settings-theme');if(select){select.value=root.dataset.theme;syncWorkspaceSelect(select);}return;}
+  if(root.dataset.theme===value||!animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches){applyWorkspaceTheme(value);return;}
+  const btn=document.getElementById('header-theme'),rect=btn?.getBoundingClientRect();
+  const x=rect?rect.left+rect.width/2:window.innerWidth/2,y=rect?rect.top+rect.height/2:window.innerHeight/2;
+  const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  if(document.startViewTransition){
+    root.style.setProperty('--theme-x',x+'px');root.style.setProperty('--theme-y',y+'px');root.style.setProperty('--theme-radius',radius+'px');
+    root.classList.add('theme-reveal');themeSwitching=true;
+    try{const transition=document.startViewTransition(()=>applyWorkspaceTheme(value));transition.finished.catch(()=>{}).finally(()=>{root.classList.remove('theme-reveal');themeSwitching=false;});return;}catch(e){root.classList.remove('theme-reveal');themeSwitching=false;}
+  }
+  root.classList.add('theme-fade');applyWorkspaceTheme(value);setTimeout(()=>root.classList.remove('theme-fade'),250);
+}
+setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light',false);
 
 // ── Init ───────────────────────────────────────────────────────────────────
 (async function init(){

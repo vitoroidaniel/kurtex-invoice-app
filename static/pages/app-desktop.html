@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=37">
-<link rel="stylesheet" href="css/app-desktop.css?v=37">
+<link rel="stylesheet" href="css/app-base.css?v=38">
+<link rel="stylesheet" href="css/app-desktop.css?v=38">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -91,16 +91,30 @@
 
   <!-- ── Main column ───────────────────────────────────── -->
   <main class="main">
-    <header class="app-header">
-      <div class="header-location"><span class="ph ph-squares-four header-section-icon" id="head-icon" aria-hidden="true"></span><h1 class="head-title" id="head-title">New oil change</h1></div>
-      <div class="head-right">
-        <span class="sync-pill" id="sync-pill"><span class="sync-dot"></span><span id="sync-label">Synced</span></span>
-        <span class="header-separator"></span>
-        <span class="header-clock" title="Chicago time"><span class="ph ph-clock"></span><span class="chicago-time" id="chicago-time">--:-- -- CT</span></span>
-        <span class="header-separator"></span>
-        <button type="button" class="header-theme" id="header-theme" aria-label="Switch to dark theme" onclick="setWorkspaceTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')"><span class="ph ph-moon"></span></button>
-      </div>
-    </header>
+    <header class="app-header workspace-header" id="workspace-header">
+ <div class="header-location"><span class="ph ph-squares-four header-section-icon" id="head-icon" aria-hidden="true"></span><h1 class="head-title" id="head-title">New oil change</h1></div>
+ <div class="head-right">
+  <span class="sync-pill" id="sync-pill" role="status"><span class="sync-dot"></span><span id="sync-label">Synced</span></span>
+  <div class="header-clock" aria-label="Chicago clock"><span class="ph ph-clock" aria-hidden="true"></span><div class="clock-content"><div class="clock-time"><span id="chicago-time">--:--</span><small id="chicago-period"></small></div><div class="clock-caption">Chicago <span aria-hidden="true">·</span> <span id="chicago-date">—</span></div></div></div>
+  <div class="header-actions">
+   <button type="button" class="header-action export-trigger" id="header-export" aria-label="Export records" aria-expanded="false" aria-controls="export-panel" title="Export records"><span class="ph ph-export" aria-hidden="true"></span><span class="export-label">Export</span><span class="ph ph-caret-down export-caret" aria-hidden="true"></span></button>
+   <button type="button" class="header-action" id="header-notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" title="Notifications"><span class="ph ph-bell" aria-hidden="true"></span><span class="notification-badge hidden" id="notification-badge"></span></button>
+   <button type="button" class="header-action theme-toggle" id="header-theme" aria-label="Switch to dark theme" title="Switch theme" onclick="setWorkspaceTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')"><span class="ph ph-moon" aria-hidden="true"></span></button>
+  </div>
+ </div>
+ <section class="header-panel export-panel hidden" id="export-panel" aria-label="Export">
+  <div class="header-panel-heading"><h2>Export</h2><button type="button" class="header-panel-close" data-close-header aria-label="Close export"><span class="ph ph-x"></span></button></div>
+  <button type="button" class="header-panel-option" data-export="filtered"><span class="ph ph-file-xls"></span><span>Filtered records<small>Excel · current Records filters</small></span></button>
+  <button type="button" class="header-panel-option" data-export="all"><span class="ph ph-file-xls"></span><span>All records<small>Excel · complete oil change history</small></span></button>
+  <button type="button" class="header-panel-option" data-export="units"><span class="ph ph-truck"></span><span>Unit directory<small>CSV · all equipment and service status</small></span></button>
+  <button type="button" class="header-panel-option" data-export="share"><span class="ph ph-share-network"></span><span>Share records<small>Current filtered list as text</small></span></button>
+ </section>
+ <section class="header-panel notification-panel hidden" id="notification-panel" aria-label="Notifications">
+  <div class="header-panel-heading"><h2>Notifications</h2><button type="button" id="notification-read" class="header-text-action">Mark all read</button><button type="button" class="header-panel-close" data-close-header aria-label="Close notifications"><span class="ph ph-x"></span></button></div>
+  <div class="notification-list" id="notification-list" aria-live="polite"></div>
+  <div class="notification-footer"><button type="button" class="header-text-action" id="notification-activity">View activity <span class="ph ph-arrow-right"></span></button></div>
+ </section>
+</header>
 
     <div class="content">
 
@@ -257,7 +271,7 @@
    <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
    <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-   <div class="settings-line"><span>App version</span><strong data-build>37</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>38</strong></div>
   </section>
  </div>
  <div class="settings-column">
@@ -281,8 +295,9 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=37"></script>
-<script src="js/main-security.js?v=37"></script>
+<script src="js/app.js?v=38"></script>
+<script src="js/main-security.js?v=38"></script>
+<script src="js/workspace-header.js?v=38"></script>
 </body>
 </html>
 

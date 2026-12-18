@@ -676,3 +676,8 @@ html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
 #screen-settings .settings-layout{grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:22px;max-width:1440px;padding:4px 0 22px;}
 @media(max-width:1120px){#screen-settings .settings-layout{gap:16px;}#screen-settings .settings-pane{padding:17px;}}
 @media(max-width:900px){#screen-settings .settings-layout{grid-template-columns:1fr;}}
+
+.app-header.workspace-header{height:68px;min-height:68px;overflow:visible;padding:0 26px;gap:12px;}
+.workspace-header .head-right{gap:18px;}
+@media(max-width:1150px){.app-header.workspace-header{padding:0 16px;}.workspace-header .head-right{gap:11px;}.workspace-header .header-clock{padding:6px 9px;}.workspace-header .header-clock>.ph{display:none;}}
+@media(max-width:940px){.workspace-header .export-label,.workspace-header .export-caret{display:none;}.workspace-header .export-trigger{width:36px;padding:0;}.workspace-header .head-right .sync-pill{max-width:80px;overflow:hidden;}.workspace-header .header-section-icon{display:none;}}

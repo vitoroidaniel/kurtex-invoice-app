@@ -11,10 +11,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OILLOG">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=37">
-<link rel="stylesheet" href="css/app-mobile.css?v=37">
+<link rel="stylesheet" href="css/app-base.css?v=38">
+<link rel="stylesheet" href="css/app-mobile.css?v=38">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -67,6 +67,30 @@
 </div>
 
 <div id="app" data-layout="mobile">
+<header class="app-header workspace-header" id="workspace-header">
+ <div class="header-location"><span class="ph ph-squares-four header-section-icon" id="head-icon" aria-hidden="true"></span><h1 class="head-title" id="head-title">New oil change</h1></div>
+ <div class="head-right">
+  <span class="sync-pill" id="sync-pill" role="status"><span class="sync-dot"></span><span id="sync-label">Synced</span></span>
+  <div class="header-clock" aria-label="Chicago clock"><span class="ph ph-clock" aria-hidden="true"></span><div class="clock-content"><div class="clock-time"><span id="chicago-time">--:--</span><small id="chicago-period"></small></div><div class="clock-caption">Chicago <span aria-hidden="true">·</span> <span id="chicago-date">—</span></div></div></div>
+  <div class="header-actions">
+   <button type="button" class="header-action export-trigger" id="header-export" aria-label="Export records" aria-expanded="false" aria-controls="export-panel" title="Export records"><span class="ph ph-export" aria-hidden="true"></span><span class="export-label">Export</span><span class="ph ph-caret-down export-caret" aria-hidden="true"></span></button>
+   <button type="button" class="header-action" id="header-notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" title="Notifications"><span class="ph ph-bell" aria-hidden="true"></span><span class="notification-badge hidden" id="notification-badge"></span></button>
+   <button type="button" class="header-action theme-toggle" id="header-theme" aria-label="Switch to dark theme" title="Switch theme" onclick="setWorkspaceTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')"><span class="ph ph-moon" aria-hidden="true"></span></button>
+  </div>
+ </div>
+ <section class="header-panel export-panel hidden" id="export-panel" aria-label="Export">
+  <div class="header-panel-heading"><h2>Export</h2><button type="button" class="header-panel-close" data-close-header aria-label="Close export"><span class="ph ph-x"></span></button></div>
+  <button type="button" class="header-panel-option" data-export="filtered"><span class="ph ph-file-xls"></span><span>Filtered records<small>Excel · current Records filters</small></span></button>
+  <button type="button" class="header-panel-option" data-export="all"><span class="ph ph-file-xls"></span><span>All records<small>Excel · complete oil change history</small></span></button>
+  <button type="button" class="header-panel-option" data-export="units"><span class="ph ph-truck"></span><span>Unit directory<small>CSV · all equipment and service status</small></span></button>
+  <button type="button" class="header-panel-option" data-export="share"><span class="ph ph-share-network"></span><span>Share records<small>Current filtered list as text</small></span></button>
+ </section>
+ <section class="header-panel notification-panel hidden" id="notification-panel" aria-label="Notifications">
+  <div class="header-panel-heading"><h2>Notifications</h2><button type="button" id="notification-read" class="header-text-action">Mark all read</button><button type="button" class="header-panel-close" data-close-header aria-label="Close notifications"><span class="ph ph-x"></span></button></div>
+  <div class="notification-list" id="notification-list" aria-live="polite"></div>
+  <div class="notification-footer"><button type="button" class="header-text-action" id="notification-activity">View activity <span class="ph ph-arrow-right"></span></button></div>
+ </section>
+</header>
 
   <!-- ── Login ───────────────────────────────────────────── -->
   <div class="screen active" id="screen-login">
@@ -87,14 +111,8 @@
 
   <!-- ── Add ─────────────────────────────────────────────── -->
   <div class="screen" id="screen-add">
-    <div class="topbar">
-      <div class="brand">OIL<span>LOG</span></div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <span class="sync-pill" id="sync-pill"><span class="sync-dot"></span><span id="sync-label">Synced</span></span><span class="live-pill"><span class="s-dot"></span> Live <span class="chicago-time" id="chicago-time">--:-- -- CT</span></span>
-      </div>
-    </div>
-    <h1 class="page-title">New oil change</h1>
-    <p class="page-sub">Complete after each invoice from the shop.</p>
+    
+    
     <form id="entry-form">
       <div class="card">
         <div class="field">
@@ -108,8 +126,8 @@
         <div class="field">
           <label class="field-label"><span class="ph ph-grid-four"></span>Unit type</label>
           <div class="chip-row">
-            <div class="chip active" data-type="T" onclick="selectType('T')"><span class="ph ph-truck"></span>TRUCK</div>
-            <div class="chip" data-type="R" onclick="selectType('R')"><span class="ph ph-wind"></span>REEFER</div>
+            <button type="button" class="chip active" data-type="T" onclick="selectType('T')"><span class="ph ph-truck"></span>TRUCK</button>
+            <button type="button" class="chip" data-type="R" onclick="selectType('R')"><span class="ph ph-wind"></span>REEFER</button>
           </div>
         </div>
         <div class="field">
@@ -120,40 +138,40 @@
           <label class="field-label" for="f-value" id="f-value-label"><span class="ph ph-pulse"></span>Mileage</label>
           <input type="number" inputmode="numeric" id="f-value" placeholder="ex. 304670" required>
           <div class="unit-toggle">
-            <div class="chip active" data-unit="mi" onclick="selectUnit('mi')"><span class="ph ph-map-pin"></span>MILES</div>
-            <div class="chip" data-unit="hr" onclick="selectUnit('hr')"><span class="ph ph-clock"></span>ENGINE HOURS</div>
+            <button type="button" class="chip active" data-unit="mi" onclick="selectUnit('mi')"><span class="ph ph-map-pin"></span>MILES</button>
+            <button type="button" class="chip" data-unit="hr" onclick="selectUnit('hr')"><span class="ph ph-clock"></span>ENGINE HOURS</button>
           </div>
         </div>
       </div>
       <button type="submit" class="btn btn-primary add-record-btn">
-        <span class="ph ph-plus"></span> Add record
+        <span class="ph ph-plus"></span> Save oil change
       </button>
     </form>
   </div>
 
   <!-- ─ Search / Unit history ───────────────────────── -->
   <div class="screen" id="screen-list">
-    <div class="topbar"><div class="brand brand-short">RECORDS</div></div>
+    
     <div class="search-stat-strip" aria-label="Record statistics">
-      <div class="search-stat"><span>RECORDS</span><strong id="search-count">0</strong></div>
-      <div class="search-stat"><span>UNITS</span><strong id="search-units">0</strong></div>
+      <div class="search-stat"><span>Records</span><strong id="search-count">0</strong></div>
+      <div class="search-stat"><span>Units</span><strong id="search-units">0</strong></div>
       <div class="search-stat"><span>TRUCKS</span><strong id="search-trucks">0</strong></div>
       <div class="search-stat"><span>REEFERS</span><strong id="search-reefers">0</strong></div>
     </div>
     <div class="search-panel card">
       <div class="field"><label class="field-label"><span class="ph ph-magnifying-glass"></span>Unit</label><input type="text" id="search-unit" placeholder="Unit number" autocomplete="off" oninput="renderSearch()"></div>
       <div class="search-date-row"><div class="field"><label class="field-label">From</label><input type="date" id="search-from" onchange="renderSearch()"></div><div class="field"><label class="field-label">To</label><input type="date" id="search-to" onchange="renderSearch()"></div></div>
-      <div class="field"><label class="field-label">Type</label><div class="chip-row"><div class="chip active" data-search-type="all" onclick="setSearchType('all')">All</div><div class="chip" data-search-type="T" onclick="setSearchType('T')">Truck</div><div class="chip" data-search-type="R" onclick="setSearchType('R')">Reefer</div></div></div>
+      <div class="field"><label class="field-label">Type</label><div class="chip-row"><button type="button" class="chip active" data-search-type="all" onclick="setSearchType('all')">All</button><button type="button" class="chip" data-search-type="T" onclick="setSearchType('T')">Truck</button><button type="button" class="chip" data-search-type="R" onclick="setSearchType('R')">Reefer</button></div></div>
       <div class="record-scope-mobile" role="group" aria-label="Record ownership"><button type="button" class="filter-pill active" data-scope="all" aria-pressed="true" onclick="setScope('all')">All records</button><button type="button" class="filter-pill" data-scope="mine" aria-pressed="false" onclick="setScope('mine')">My records</button></div><div class="search-quick"><button type="button" onclick="setSearchRange('today')">Today</button><button type="button" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" onclick="setSearchRange('week')">Week</button><button type="button" onclick="setSearchRange('month')">Month</button><button type="button" onclick="clearSearch()">Clear</button></div>
     </div>
     <div class="search-results-head"><strong id="search-results-title">Records</strong></div>
     <div id="search-results"></div>
   </div>
 
-  <div class="screen" id="screen-units"><div class="topbar"><div class="brand brand-short">UNITS</div></div><div class="card units-mobile-filters"><input id="units-query" aria-label="Search units" placeholder="Search unit number" type="text" oninput="renderUnitsPage()"><select id="units-type" aria-label="Equipment type" onchange="renderUnitsPage()"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select><select id="units-status-mobile" aria-label="Service status" onchange="setUnitStatus(this.value)"><option value="all">All statuses</option><option value="ok">Within interval</option><option value="warn">Due soon</option><option value="over">Overdue</option><option value="unknown">Unknown</option></select></div><div id="units-results"></div></div>
+  <div class="screen" id="screen-units"><div class="card units-mobile-filters"><input id="units-query" aria-label="Search units" placeholder="Search unit number" type="text" oninput="renderUnitsPage()"><select id="units-type" aria-label="Equipment type" onchange="renderUnitsPage()"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select><select id="units-status-mobile" aria-label="Service status" onchange="setUnitStatus(this.value)"><option value="all">All statuses</option><option value="ok">Within interval</option><option value="warn">Due soon</option><option value="over">Overdue</option><option value="unknown">Unknown</option></select></div><div id="units-results"></div></div>
   <!-- ─ Activity ───────────────────────────────────────── -->
   <div class="screen" id="screen-activity">
-    <div class="topbar"><div><div class="brand brand-short">ACTIVITY</div><div class="topbar-sub">Workspace history</div></div></div>
+    
     <div class="activity-stat-strip">
       <div><span>TOTAL</span><strong id="activity-total">0</strong></div>
       <div><span>ADDED</span><strong id="activity-added">0</strong></div>
@@ -176,7 +194,7 @@
 
   <!-- ─ Settings ────────────────────────────────────────── -->
   <div class="screen" id="screen-settings">
-    <div class="topbar"><div class="brand brand-short">SETTINGS</div></div>
+    
 <div class="settings-layout">
  <div class="settings-column">
   <section class="settings-pane" aria-labelledby="settings-profile-title">
@@ -191,7 +209,7 @@
    <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
    <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-   <div class="settings-line"><span>App version</span><strong data-build>37</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>38</strong></div>
   </section>
  </div>
  <div class="settings-column">
@@ -215,24 +233,19 @@
   <!-- ── Bottom navigation ───────────────────────────────── -->
   <div class="bottomnav hidden" id="bottomnav">
     <div class="bottomnav-inner">
-      <div class="navslot">
-        <button type="button" class="mobile-quick-action hidden" id="mobile-download-action" onclick="exportXLSX()"><span class="ph ph-download-simple"></span><span>Download</span></button>
-        <button class="navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle navbtn-ico"></span><span class="navbtn-lbl">ADD</span></button>
-      </div>
-      <button class="navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list navbtn-ico"></span><span class="navbtn-lbl">RECORDS</span></button>
-      <button class="navbtn" data-screen="units" onclick="showScreen('units')"><span class="ph ph-truck navbtn-ico"></span><span class="navbtn-lbl">UNITS</span></button>
-      <button class="navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise navbtn-ico"></span><span class="navbtn-lbl">ACTIVITY</span></button>
-      <div class="navslot">
-        <button type="button" class="mobile-quick-action hidden" id="mobile-share-action" onclick="shareList()"><span class="ph ph-share-network"></span><span>Share</span></button>
-        <button class="navbtn" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six navbtn-ico"></span><span class="navbtn-lbl">SETTINGS</span></button>
-      </div>
+      <button class="navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle navbtn-ico"></span><span class="navbtn-lbl">Add</span></button>
+      <button class="navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list navbtn-ico"></span><span class="navbtn-lbl">Records</span></button>
+      <button class="navbtn" data-screen="units" onclick="showScreen('units')"><span class="ph ph-truck navbtn-ico"></span><span class="navbtn-lbl">Units</span></button>
+      <button class="navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise navbtn-ico"></span><span class="navbtn-lbl">Activity</span></button>
+      <button class="navbtn" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six navbtn-ico"></span><span class="navbtn-lbl">Settings</span></button>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="js/app.js?v=37"></script>
-<script src="js/main-security.js?v=37"></script>
+<script src="js/app.js?v=38"></script>
+<script src="js/main-security.js?v=38"></script>
+<script src="js/workspace-header.js?v=38"></script>
 </body>
 </html>
 
