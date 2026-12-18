@@ -5,29 +5,31 @@
    ========================================================================== */
 
 :root{
-  --bg:#F4F4F2;--surface:#FFF;--surface-2:#F9F7F5;--surface-3:#F3F1EE;
-  --border:#E5E3E0;--border-2:#D8D5D0;
-  --white:#1A1A1A;--dim:#6B6B6B;--faint:#9A9A9A;
-  --red:#C8102E;--red-tint:rgba(200,16,46,.09);
-  --navy:#253C6D;--navy-tint:rgba(37,60,109,.11);
-  --amber:#253C6D;--amber-tint:rgba(37,60,109,.11);
-  --green:#3A7D44;--green-tint:rgba(58,125,68,.1);
-  --sidebar:#FFFFFF;--sidebar-navy:#253C6D;--sidebar-accent:#FF7A8A;--sidebar-dim:#5B6478;
-  --r:6px;--shadow:0 1px 3px rgba(0,0,0,.05);--shadow-lg:0 10px 34px rgba(0,0,0,.08);
+  /* Light theme — warmer, softer off-white base */
+  --bg:#F7F5F0;--surface:#FFFFFF;--surface-2:#F1EFE8;--surface-3:#E9E6DF;
+  --border:#D9D6CC;--border-2:#CFCBC1;
+  --white:#1A1A1A;--dim:#6B655A;--faint:#9A9488;
+  --red:#C8102E;--red-tint:rgba(200,16,46,.10);
+  --navy:#253C6D;--navy-tint:rgba(37,60,109,.10);
+  --amber:#C88A2E;--amber-tint:rgba(200,138,46,.10);
+  --green:#3A7D44;--green-tint:rgba(58,125,68,.10);
+  --sidebar:#FFFFFF;--sidebar-navy:#253C6D;--sidebar-accent:#C8102E;--sidebar-dim:#6B655A;
+  --r:8px;--shadow:0 1px 3px rgba(0,0,0,.06);--shadow-lg:0 10px 34px rgba(0,0,0,.07);
   --fd:'Barlow Condensed',sans-serif;--fb:'Barlow',sans-serif;--fm:'IBM Plex Mono',monospace;
   --login-bg:#FFFFFF;
 }
 html[data-theme="dark"]{
-  --bg:#121212;--surface:#1C1C1C;--surface-2:#242424;--surface-3:#1A1A1A;
-  --border:#333;--border-2:#3D3D3D;
-  --white:#ECECEC;--dim:#A2A2A2;--faint:#777;
-  --red-tint:rgba(200,16,46,.16);
-  --navy:#93A9D6;--navy-tint:rgba(115,146,204,.16);
-  --amber:#93A9D6;--amber-tint:rgba(115,146,204,.16);
-  --green-tint:rgba(58,125,68,.16);
-  --sidebar:#161616;--sidebar-navy:#1B2A4A;--sidebar-accent:#FF8A96;--sidebar-dim:#98A0B4;
-  --shadow:0 1px 3px rgba(0,0,0,.4);--shadow-lg:0 10px 34px rgba(0,0,0,.5);
-  --login-bg:#121212;
+  /* Dark theme — deep charcoal with subtle warmth */
+  --bg:#0E0D0D;--surface:#181717;--surface-2:#222121;--surface-3:#1A1919;
+  --border:#3A3838;--border-2:#4A4848;
+  --white:#ECECEC;--dim:#A29E98;--faint:#7A766F;
+  --red-tint:rgba(200,16,46,.18);
+  --navy:#8FA3C8;--navy-tint:rgba(115,146,204,.12);
+  --amber:#D9A44E;--amber-tint:rgba(217,164,78,.12);
+  --green:#4CAF6E;--green-tint:rgba(76,175,110,.12);
+  --sidebar:#141313;--sidebar-navy:#1E2538;--sidebar-accent:#E06666;--sidebar-dim:#8A847C;
+  --shadow:0 1px 3px rgba(0,0,0,.5);--shadow-lg:0 10px 34px rgba(0,0,0,.6);
+  --login-bg:#0E0D0D;
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -43,8 +45,15 @@ html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--wh
 .userchip{display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--border);padding:6px 12px;border-radius:20px;font-size:12.5px;color:var(--dim);}
 .userchip .ph,.userchip i,.userchip svg{font-size:14px;color:var(--faint);}
 .userchip img{width:20px;height:20px;border-radius:50%;object-fit:cover;}
-.live-pill{display:inline-flex;align-items:center;gap:5px;background:var(--green-tint);color:var(--green);border-radius:20px;padding:5px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
-.live-pill .s-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+/* Header pills — synced & live are the same size */
+.sync-pill,.live-pill{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:6px 11px;font-family:var(--fd);font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--dim);white-space:nowrap;}
+.sync-pill .sync-dot,.live-pill .s-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+.sync-pill{color:var(--dim);}
+.sync-pill.syncing{color:var(--amber);border-color:var(--amber);}
+.sync-pill.syncing .sync-dot{background:var(--amber);box-shadow:0 0 0 4px rgba(200,138,46,.15);}
+.sync-pill.offline{color:var(--faint);border-color:var(--border-2);}
+.sync-pill.offline .sync-dot{background:var(--faint);}
+.live-pill{background:var(--green-tint);color:var(--green);}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
 
 /* ── Screens ────────────────────────────────────────────── */

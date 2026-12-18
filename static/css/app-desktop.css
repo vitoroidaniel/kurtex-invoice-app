@@ -301,11 +301,6 @@ body:has(#screen-login.active) .content{flex:1;display:flex;align-items:center;j
 }
 
 /* Offline-first sync indicator */
-.sync-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface-2);font-family:var(--fd);font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--dim);white-space:nowrap;}
-.sync-dot{width:6px;height:6px;border-radius:50%;background:#5B8DEF;box-shadow:0 0 0 3px rgba(91,141,239,.12);}
-.sync-pill.syncing .sync-dot{background:#E0A33A;box-shadow:0 0 0 3px rgba(224,163,58,.12);}
-.sync-pill.offline .sync-dot{background:#999;box-shadow:0 0 0 3px rgba(120,120,120,.10);}
-.sync-pill.offline{color:var(--dim);}
 .unit-history-link{cursor:pointer;}
 button.unit-history-link{border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;}
 .table-unit-link:hover,.unit-history-link:hover{text-decoration:underline;text-decoration-color:var(--red);text-underline-offset:3px;}
