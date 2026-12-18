@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '41';
+const APP_BUILD = '42';
 
 let user = null;
 let entries = [];
@@ -344,6 +344,8 @@ const SCREEN_META = {
   add:      { title:'New oil change',  sub:'Record the service details from your shop invoice.' },
   list:     { title:'Records', sub:'Find and manage oil change records.' },
   units: {title:'Units',sub:'Service status by equipment.'},
+  maintenance: {title:'Maintenance',sub:'Plan and track upcoming service.'},
+  reports: {title:'Reports',sub:'Review oil change statistics.'},
   activity: { title:'Activity',        sub:'Recent changes made in OILLOG.' },
   settings: { title:'Settings',        sub:'Your profile and workspace details.' },
   login:    { title:'Sign in',         sub:'' },
@@ -379,10 +381,11 @@ function showScreen(name){
   if(meta && headTitle){
     headTitle.textContent = meta.title;
     const sub=document.getElementById('head-sub');if(sub)sub.textContent=meta.sub;
-    const icon=document.getElementById('head-icon');if(icon)icon.className='ph ph-'+({add:'plus-circle',list:'list',units:'truck',search:'magnifying-glass',activity:'clock-counter-clockwise',settings:'gear-six'}[name]||'squares-four')+' header-section-icon';
+    const icon=document.getElementById('head-icon');if(icon)icon.className='ph ph-'+({add:'plus-circle',list:'list',units:'truck',maintenance:'calendar-check',reports:'chart-bar',search:'magnifying-glass',activity:'clock-counter-clockwise',settings:'gear-six'}[name]||'squares-four')+' header-section-icon';
   }
   if(name==='list'){ renderList(); fetchAllEntries().then(list=>{ entries=list; if(document.getElementById('screen-list')?.classList.contains('active'))renderList(); }); }
   if(name==='units'){renderUnitsPage();fetchAllEntries().then(()=>{if(document.getElementById('screen-units')?.classList.contains('active'))renderUnitsPage();});}
+  if(['maintenance','reports'].includes(name)){window.renderPlanningScreen?.(name);fetchAllEntries().then(()=>{if(document.getElementById('screen-'+name)?.classList.contains('active'))window.renderPlanningScreen?.(name);});}
   if(name==='activity'){ activityLimit=100;loadActivity(); }
   updateListQuickActions(name);
   if(name==='settings') renderSettings();
@@ -791,8 +794,8 @@ function clearActivityFilters(){
   ['activity-unit','activity-from','activity-to'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   setActivityAction('all');
 }
-function activityActionLabel(action){return action==='added'?'Added':action==='edited'?'Edited':action==='deleted'?'Deleted':action==='deleted_all'?'Bulk deletion':'Activity';}
-function activityActionIcon(action){return action==='added'?'plus':action==='edited'?'pencil-simple':action==='deleted'||action==='deleted_all'?'trash':'clock-counter-clockwise';}
+function activityActionLabel(action){return action==='maintenance_planned'?'Service planned':action==='maintenance_cancelled'?'Plan cancelled':action==='added'?'Added':action==='edited'?'Edited':action==='deleted'?'Deleted':action==='deleted_all'?'Bulk deletion':'Activity';}
+function activityActionIcon(action){return String(action||'').startsWith('maintenance_')?'calendar-check':action==='added'?'plus':action==='edited'?'pencil-simple':action==='deleted'||action==='deleted_all'?'trash':'clock-counter-clockwise';}
 function getActivityResults(){
   const q=(document.getElementById('activity-unit')?.value||'').trim().toLowerCase();
   const action=document.getElementById('activity-action')?.value||'all';

@@ -57,7 +57,7 @@ DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
 # is instantly visible instead of silently serving an old layout.
 # Must match the build baked into static/js/app.js (?v=N) and the service worker
 # (oillog-vN), otherwise the client wipes its cache and reloads on every load.
-APP_BUILD = "41"
+APP_BUILD = "42"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
@@ -469,13 +469,61 @@ def api_save_unit(unit_key):
     except (ValueError,TypeError,InvalidOperation):
         return jsonify(error="invalid_reading"),400
     units = load_units()
-    units[unit_key] = {
-        "currentValue": val,
-        "updatedAt": int(time.time() * 1000),
-        "updatedBy": session["user"].get("first_name", ""),
-    }
+    unit_key = matching_unit_key(units, unit_key)
+    profile = dict(units.get(unit_key) or {})
+    profile.update(currentValue=val, updatedAt=int(time.time() * 1000),
+                   updatedBy=session["user"].get("first_name", ""))
+    units[unit_key] = profile
     save_units(units)
-    return jsonify(units[unit_key])
+    return jsonify(profile)
+
+
+def matching_unit_key(units, key):
+    matches = [k for k in units if k.casefold() == key.casefold()]
+    return max(matches, key=lambda k: (units[k] or {}).get("updatedAt") or 0) if matches else key
+
+
+@app.route("/api/maintenance/plan", methods=["POST"])
+@login_required
+def api_maintenance_plan():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="invalid_plan"), 400
+    kind, unit = data.get("type"), data.get("unit")
+    if kind not in ("T", "R") or not isinstance(unit, str) or not unit.strip() or len(unit.strip()) > 64 or any(ord(c)<32 for c in unit):
+        return jsonify(error="invalid_unit"), 400
+    unit = unit.strip()
+    units = load_units()
+    key = matching_unit_key(units, kind + "_" + unit)
+    # A plan is only for a known unit; the existing oil-change flow creates new units.
+    if key not in units and not any(e.get("type")==kind and str(e.get("unit","")).strip().casefold()==unit.casefold() for e in load_entries()):
+        return jsonify(error="unknown_unit"), 404
+    profile = dict(units.get(key) or {})
+    old = profile.get("maintenancePlan") or {}
+    if data.get("cancel") is True:
+        if "maintenancePlan" not in profile:
+            return jsonify({"key":key,"profile":profile})
+        profile.pop("maintenancePlan")
+        action, detail = "maintenance_cancelled", f"Cancelled planned service for #{unit}"
+    else:
+        try:
+            raw = data.get("date")
+            planned = date.fromisoformat(raw)
+            today = datetime.now(ZoneInfo("America/Chicago")).date()
+            if planned.isoformat()!=raw or (planned<today and raw!=old.get("date")) or planned>today+timedelta(days=3660):
+                raise ValueError()
+            note = data.get("note", "")
+            if not isinstance(note,str) or len(note)>240:
+                raise ValueError()
+            profile["maintenancePlan"] = {"date": raw, "note": note.strip(),
+                "createdAt": int(time.time()*1000), "createdBy": session["user"].get("first_name", "")}
+        except (TypeError, ValueError, OverflowError):
+            return jsonify(error="invalid_plan"),400
+        action, detail = "maintenance_planned", f"Planned {kind} #{unit} for {raw}"
+    units[key] = profile
+    save_units(units)
+    log_activity(action, detail, unit)
+    return jsonify({"key":key,"profile":profile})
 
 @app.route("/api/settings", methods=["PUT"])
 @admin_required

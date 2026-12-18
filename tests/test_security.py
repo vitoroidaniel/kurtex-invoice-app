@@ -231,6 +231,33 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.post("/admin/auth/recovery",action="reset",key=self.key,username="agent",password="NewTestPassword123").status_code,400)
         self.assertEqual(self.post("/admin/auth/recovery",action="reset",key=self.key,username="owner",password="NewTestPassword123").status_code,200)
         self.assertEqual(server._load_passwords()["owner"]["role"],"developer")
+    def test_plan_lifecycle_and_reading_preservation(self):
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+        server.save_entries([{"id":"known","unit":"A1","type":"T","date":"2025-01-01","value":"150","unitOfValue":"mi","createdAt":1}])
+        server.save_units({"T_A1":{"currentValue":250,"updatedAt":1,"legacy":"preserved"}})
+        uri="/api/maintenance/plan"
+        today=datetime.now(ZoneInfo("America/Chicago")).date()
+        planned=(today+timedelta(days=2)).isoformat()
+        self.assertEqual(self.post(uri,type="T",unit="A1",date=planned).status_code,401)
+        self.assertEqual(self.post("/auth/password",username="agent",password="agentpass").status_code,200)
+        self.assertEqual(self.post(uri,type="T",unit="other",date=planned).status_code,404)
+        self.assertEqual(self.post(uri,type="T",unit="A1",date="invalid").status_code,400)
+        r=self.post(uri,type="T",unit="a1",date=planned,note="Shop appointment")
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json["key"],"T_A1")
+        self.assertEqual(r.json["profile"]["maintenancePlan"]["date"],planned)
+        self.assertEqual(self.post("/api/units/T_a1",currentValue=400).status_code,200)
+        profile=self.client.get("/api/sync").json["units"]["T_A1"]
+        self.assertEqual(profile["currentValue"],400)
+        self.assertEqual(profile["maintenancePlan"]["note"],"Shop appointment")
+        self.assertEqual(profile["legacy"],"preserved")
+        self.assertEqual(self.post(uri,type="T",unit="A1",cancel=True).status_code,200)
+        self.assertNotIn("maintenancePlan",server.load_units()["T_A1"])
+        self.assertEqual(server.load_entries()[0]["id"],"known")
+        self.assertTrue(any(r.get("action")=="maintenance_cancelled" for r in server.load_activity()))
+
+
 if __name__ == "__main__":
     unittest.main()
 

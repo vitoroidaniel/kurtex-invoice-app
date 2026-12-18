@@ -25,6 +25,8 @@
       const group=units.filter(u=>u.status===status);
       if(group.length)alerts.push({id:'service:'+status+':'+group.map(u=>u.type+u.unit+':'+u.next).join(','),title:status==='over'?'Service overdue':'Service due soon',detail:group.length+' unit(s) require maintenance attention.',icon:status==='over'?'warning':'clock',target:'units',filter:status});
     }
+    const planned=units.filter(u=>{const p=u.profile?.maintenancePlan;return p?.date&&p.date<=chicagoTodayISO()&&!(u.last?.date>=p.date&&Number(u.last?.createdAt||0)>Number(p.createdAt||0));});
+    if(planned.length)alerts.push({id:'appointments:'+planned.map(u=>u.type+u.unit+':'+u.profile.maintenancePlan.date).join(','),title:'Service appointments due',detail:planned.length+' scheduled service appointment(s) are due or late.',icon:'calendar-check',target:'maintenance'});
     const all=[...alerts,...serverAlerts];
     events=all;saveRead();
   }

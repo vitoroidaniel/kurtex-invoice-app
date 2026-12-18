@@ -13,9 +13,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=41">
-<link rel="stylesheet" href="css/app-mobile.css?v=41">
-<link rel="stylesheet" href="/css/dialogs.css?v=41">
+<link rel="stylesheet" href="css/app-base.css?v=42">
+<link rel="stylesheet" href="css/app-mobile.css?v=42">
+<link rel="stylesheet" href="/css/dialogs.css?v=42">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -172,6 +172,57 @@
 
   <div class="screen" id="screen-units"><div class="card units-mobile-filters"><input id="units-query" aria-label="Search units" placeholder="Search unit number" type="text" oninput="renderUnitsPage()"><select id="units-type" aria-label="Equipment type" onchange="renderUnitsPage()"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select><select id="units-status-mobile" aria-label="Service status" onchange="setUnitStatus(this.value)"><option value="all">All statuses</option><option value="ok">Within interval</option><option value="warn">Due soon</option><option value="over">Overdue</option><option value="unknown">Unknown</option></select></div><div id="units-results"></div></div>
   <!-- ─ Activity ───────────────────────────────────────── -->
+<section class="screen" id="screen-maintenance">
+  <div class="planning-toolbar">
+    <div class="record-tabs planning-tabs" role="group" aria-label="Maintenance filter">
+      <button type="button" data-maint-filter="all" class="active" aria-pressed="true">All units</button>
+      <button type="button" data-maint-filter="scheduled" aria-pressed="false">Scheduled</button>
+      <button type="button" data-maint-filter="over" aria-pressed="false">Overdue</button>
+      <button type="button" data-maint-filter="warn" aria-pressed="false">Due soon</button>
+      <button type="button" data-maint-filter="unknown" aria-pressed="false">Needs reading</button>
+    </div>
+    <div class="planning-filter-line">
+      <label class="record-unit-search search-input"><span class="ph ph-magnifying-glass" aria-hidden="true"></span><input id="maintenance-query" placeholder="Search unit number" aria-label="Search maintenance units" autocomplete="off"></label>
+      <select id="maintenance-type" class="workspace-select" aria-label="Maintenance equipment"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select>
+      <button type="button" class="record-reset" id="maintenance-reset" title="Reset filters"><span class="ph ph-arrow-counter-clockwise"></span>Reset</button>
+    </div>
+  </div>
+  <div class="planning-overview" aria-label="Fleet maintenance totals">
+    <div><span>Scheduled</span><strong id="maint-count-scheduled">0</strong></div>
+    <div><span>Overdue</span><strong class="planning-danger" id="maint-count-over">0</strong></div>
+    <div><span>Due soon</span><strong id="maint-count-warn">0</strong></div>
+    <div><span>Needs reading</span><strong id="maint-count-unknown">0</strong></div>
+  </div>
+  <div class="planning-table-heading"><strong>Service planner</strong><span id="maintenance-count"></span></div>
+  <div id="maintenance-results"></div>
+</section>
+<section class="screen" id="screen-reports">
+  <div class="planning-toolbar">
+    <div class="record-tabs planning-tabs" role="group" aria-label="Report period">
+      <button type="button" data-report-period="all" class="active" aria-pressed="true">All time</button>
+      <button type="button" data-report-period="week" aria-pressed="false">This week</button>
+      <button type="button" data-report-period="month" aria-pressed="false">This month</button>
+      <button type="button" data-report-period="previous" aria-pressed="false">Last month</button>
+    </div>
+    <div class="planning-filter-line">
+      <select class="workspace-select" id="reports-month" aria-label="Report month"><option value="">Choose month</option></select>
+      <select class="workspace-select" id="reports-type" aria-label="Report equipment"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select>
+      <button type="button" class="record-reset" id="report-export"><span class="ph ph-download-simple"></span>Export report</button>
+    </div>
+  </div>
+  <div class="planning-overview" aria-label="Report totals">
+    <div><span>Oil changes</span><strong id="report-total">0</strong></div>
+    <div><span>Units serviced</span><strong id="report-units">0</strong></div>
+    <div><span>Trucks serviced</span><strong id="report-trucks">0</strong></div>
+    <div><span>Reefers serviced</span><strong id="report-reefers">0</strong></div>
+  </div>
+  <div class="report-grid">
+    <section class="report-pane"><div class="planning-table-heading"><strong>Service trend</strong><span id="report-trend-period"></span></div><div id="report-trend"></div></section>
+    <section class="report-pane"><div class="planning-table-heading"><strong>Equipment breakdown</strong></div><div id="report-equipment"></div></section>
+  </div>
+  <section class="report-pane report-agents"><div class="planning-table-heading"><strong>Records by agent</strong><span id="report-agents-count"></span></div><div id="report-agents"></div></section>
+</section>
+
   <div class="screen" id="screen-activity">
     
     <div class="activity-stat-strip">
@@ -211,7 +262,7 @@
    <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
    <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-   <div class="settings-line"><span>App version</span><strong data-build>41</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>42</strong></div>
   </section>
  </div>
  <div class="settings-column">
@@ -238,18 +289,24 @@
       <button class="navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle navbtn-ico"></span><span class="navbtn-lbl">Add</span></button>
       <button class="navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list navbtn-ico"></span><span class="navbtn-lbl">Records</span></button>
       <button class="navbtn" data-screen="units" onclick="showScreen('units')"><span class="ph ph-truck navbtn-ico"></span><span class="navbtn-lbl">Units</span></button>
-      <button class="navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise navbtn-ico"></span><span class="navbtn-lbl">Activity</span></button>
-      <button class="navbtn" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six navbtn-ico"></span><span class="navbtn-lbl">Settings</span></button>
+      <button class="navbtn" data-screen="maintenance" onclick="showScreen('maintenance')"><span class="ph ph-calendar-check navbtn-ico"></span><span class="navbtn-lbl">Service</span></button>
+      <button class="navbtn" id="more-nav" type="button" aria-expanded="false" aria-controls="mobile-more"><span class="ph ph-dots-three navbtn-ico"></span><span class="navbtn-lbl">More</span></button>
+      <div class="mobile-more hidden" id="mobile-more" aria-label="More navigation">
+        <button class="more-nav-item" data-screen="reports" onclick="showScreen('reports')"><span class="ph ph-chart-bar"></span>Reports</button>
+        <button class="more-nav-item" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise"></span>Activity</button>
+        <button class="more-nav-item" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six"></span>Settings</button>
+      </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="/js/dialogs.js?v=41"></script>
-<script src="js/app.js?v=41"></script>
-<script src="js/main-security.js?v=41"></script>
-<script src="js/workspace-header.js?v=41"></script>
-<script src="/js/saved-accounts.js?v=41"></script>
+<script src="/js/dialogs.js?v=42"></script>
+<script src="js/app.js?v=42"></script>
+<script src="js/main-security.js?v=42"></script>
+<script src="js/workspace-header.js?v=42"></script>
+<script src="/js/saved-accounts.js?v=42"></script>
+<script src="/js/planning.js?v=42"></script>
 </body>
 </html>
 
