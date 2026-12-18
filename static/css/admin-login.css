@@ -60,3 +60,10 @@
   .back-link i,.back-link svg{font-size:14px;}
 /* Phosphor webfont icons */
 .ph{line-height:1;display:inline-block;text-align:center;flex-shrink:0;}
+
+.login-error:not(.hidden){display:block}
+.login-form .remember{display:flex;align-items:center;gap:8px;font-size:13px}
+.login-form .remember input{width:auto}
+.login-form label{font-size:13px;color:var(--dim)}
+#reset-fields{display:flex;flex-direction:column;gap:10px}
+#recovery-account{width:100%;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--white)}

@@ -154,7 +154,7 @@ def restore_backup(name):
     try:
         with zipfile.ZipFile(src, "r") as zf:
             for fname in zf.namelist():
-                if fname not in ALL_FILES or "/" in fname or "\\" in fname:
+                if fname in ("users_auth.json", "users.json") or fname not in ALL_FILES or "/" in fname or "\\" in fname:
                     continue
                 target = _source_dir(fname) / fname
                 data = zf.read(fname)
@@ -262,3 +262,4 @@ def start_scheduler(interval_seconds=None):
 def stop_scheduler():
     """Stop the background auto-backup daemon."""
     _scheduler_stop.set()
+

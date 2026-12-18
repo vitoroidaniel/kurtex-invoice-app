@@ -67,12 +67,12 @@ async function api(method, path, body){
   return data;
 }
 
-function logoutAdmin(){
+async function logoutAdmin(){
   if(!confirm('Are you sure you want to logout?')) return;
   localStorage.removeItem(ADMIN_USER_KEY);
   adminUser = null;
   stopSync();
-  try { api('POST', '/logout'); } catch(e) {}
+  try { await api('POST', '/logout'); } catch(e) { toast('Could not sign out. Try again.'); return; }
   window.location.href = '/admin-login';
 }
 function enterAdmin(){
@@ -744,8 +744,7 @@ async function confirmExport(){
       window.location.href = '/admin-login';
     }
   } catch(e) {
-    adminUser = loadAdminUser();
-    if(adminUser) await enterAdmin();
-    else window.location.href = '/admin-login';
+    window.location.href = '/admin-login';
   }
 })();
+

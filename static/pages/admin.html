@@ -215,7 +215,19 @@
               <p class="sc-sub">Your administrator account information.</p>
               <div class="toggle-row"><div class="t-l"><b>Name</b></div><div style="font-family:var(--fm);" id="acc-name">—</div></div>
               <div class="toggle-row"><div class="t-l"><b>Role</b></div><div style="font-family:var(--fm);" id="acc-role">—</div></div>
-              <div style="margin-top:18px;"><button class="btn btn-danger" onclick="logoutAdmin()"><i class="ph ph-sign-out"></i>Logout</button></div>
+              <style>#security-card [hidden]{display:none!important} #security-card label{display:flex;flex-direction:column;gap:6px;margin:12px 0} #security-card input{padding:10px;border:1px solid var(--border);border-radius:6px;background:transparent;color:inherit} #security-card .toggle-row{gap:12px;overflow-wrap:anywhere}</style><div class="settings-card" id="security-card" style="margin-top:20px">
+<h3>Account security</h3><p id="security-status">Loading…</p>
+<div id="security-controls">
+<label>Current password <input type="password" id="security-password" autocomplete="current-password"></label>
+<button class="btn" id="enable-mfa">Set up two-factor authentication</button>
+<div id="mfa-enroll" hidden><p>Scan the QR code with your authenticator app.</p><img id="mfa-qr" width="180" height="180" alt="Authenticator QR code"><p id="mfa-seed"></p><label>Six-digit code <input id="enroll-code" inputmode="numeric" autocomplete="one-time-code"></label><button class="btn" id="confirm-mfa">Enable 2FA</button></div>
+<div id="recovery-codes" hidden><p>Save these single-use recovery codes securely. They will only be shown once.</p><pre id="codes-list"></pre></div>
+<label>New password <input type="password" id="security-new-password" autocomplete="new-password"></label>
+<label>Authenticator or recovery code (if enabled) <input id="security-code" autocomplete="one-time-code"></label>
+<button class="btn" id="change-password">Change password</button>
+<h3>Active sessions</h3><div id="security-sessions"></div><p id="security-feedback" role="status"></p>
+</div></div>
+<div style="margin-top:18px;"><button class="btn btn-danger" onclick="logoutAdmin()"><i class="ph ph-sign-out"></i>Logout</button></div>
             </div>
           </div>
         </div>
@@ -342,6 +354,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/admin.js?v=5"></script>
-</body>
+<script src="js/admin.js?v=24"></script>
+<script src="/js/account-security.js?v=24"></script></body>
 </html>
+
