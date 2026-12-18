@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=33">
-<link rel="stylesheet" href="css/app-desktop.css?v=33">
+<link rel="stylesheet" href="css/app-base.css?v=34">
+<link rel="stylesheet" href="css/app-desktop.css?v=34">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -147,7 +147,7 @@
               <button type="button" class="chip" data-unit="hr" aria-pressed="false" onclick="selectUnit('hr')"><span class="ph ph-clock"></span>Engine hours</button>
             </div>
           </div>
-          <div class="form-actions"><button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-plus"></span>Add record</button></div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-check"></span>Save oil change</button></div>
         </form>
       </section>
 
@@ -215,7 +215,7 @@
             <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
             <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
             <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-            <div class="settings-line"><span>App version</span><strong data-build>33</strong></div>
+            <div class="settings-line"><span>App version</span><strong data-build>34</strong></div>
             <div class="settings-line settings-signout-row"><span>Session</span><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
           </section>
         </div>
@@ -224,7 +224,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=33"></script>
+<script src="js/app.js?v=34"></script>
 </body>
 </html>
 

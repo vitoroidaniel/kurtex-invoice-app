@@ -46,6 +46,14 @@ assert.ok(home.includes('entry-classic'));
 let prev=-1;
 for(const marker of originalOrder){const position=home.indexOf(marker);assert.ok(position>prev,marker+' must follow the original entry order');prev=position;}
 assert.ok(!home.includes('recent-records'));
+assert.ok(home.includes('Save oil change'));
+for(const file of ['app-base.css','app-desktop.css','admin-login.css']){
+  const css=fs.readFileSync('static/css/'+file,'utf8');
+  for(const rule of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)){
+    if(/:focus|aria-expanded=true/.test(rule[1]))assert.ok(!/var\(--red(?:-tint)?\)/.test(rule[2]),file+': red focus outline');
+  }
+}
+
 const toolbar=html.slice(html.indexOf('class="search-panel records-toolbar"'),html.indexOf('class="search-results-head"'));
 assert.ok(toolbar.includes('class="record-tabs"'));
 assert.ok(toolbar.includes('class="record-date-range"'));

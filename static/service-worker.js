@@ -1,4 +1,4 @@
-const CACHE = 'oillog-v33';
+const CACHE = 'oillog-v34';
 // './' is the app shell: the server picks mobile or desktop from the
 // User-Agent, so whatever gets cached here is already the right layout for
 // this device. The pages are never cached at their /pages/*.html path,
@@ -7,10 +7,10 @@ const CACHE = 'oillog-v33';
 const SHELL = './';
 const ASSETS = [
   './',
-  './css/app-base.css?v=33',
-  './css/app-mobile.css?v=33',
-  './css/app-desktop.css?v=33',
-  './js/app.js?v=33',
+  './css/app-base.css?v=34',
+  './css/app-mobile.css?v=34',
+  './css/app-desktop.css?v=34',
+  './js/app.js?v=34',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

@@ -5,6 +5,7 @@
    ========================================================================== */
 
 :root{
+  --focus-border:#747a80;
   /* Light theme — warmer, softer off-white base */
   --bg:#F7F5F0;--surface:#FFFFFF;--surface-2:#F1EFE8;--surface-3:#E9E6DF;
   --border:#D9D6CC;--border-2:#CFCBC1;
@@ -19,6 +20,7 @@
   --login-bg:#FFFFFF;
 }
 html[data-theme="dark"]{
+  --focus-border:#a1a8af;
   /* Dark theme — deep charcoal with subtle warmth */
   --bg:#0E0D0D;--surface:#181717;--surface-2:#222121;--surface-3:#1A1919;
   --border:#3A3838;--border-2:#4A4848;
@@ -72,7 +74,7 @@ p.page-sub{color:var(--dim);font-size:13px;margin:0 0 18px;line-height:1.5;}
 .login-form{display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;}
 .login-form input{width:100%;padding:13px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);color:var(--white);font-family:var(--fm);font-size:14px;outline:none;transition:all .15s;}
 .login-form input::placeholder{color:var(--faint);}
-.login-form input:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-tint);}
+.login-form input:focus{border-color:var(--focus-border);box-shadow:none;}
 
 /* ── Buttons ────────────────────────────────────────────── */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);color:var(--white);font-family:var(--fd);font-weight:600;font-size:12px;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;transition:all .15s;width:100%;}
@@ -94,14 +96,14 @@ input[type=text],input[type=date],input[type=number],input[type=password]{
   border-radius:var(--r);padding:13px 14px;font-family:var(--fm);font-size:15px;outline:none;transition:all .15s;
 }
 input::placeholder{color:var(--faint);}
-input:focus{border-color:var(--red);background:var(--surface);box-shadow:0 0 0 3px var(--red-tint);}
+input:focus{border-color:var(--focus-border);background:var(--surface);box-shadow:none;}
 input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.6;}
 
 /* ─ Custom date picker ────────────────────────────────── */
 .date-trigger{width:100%;display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);color:var(--white);border-radius:var(--r);padding:13px 14px;font-family:var(--fm);font-size:15px;cursor:pointer;text-align:left;}
 .date-trigger span.placeholder{color:var(--faint);}
 .date-trigger .ph,.date-trigger i,.date-trigger svg{font-size:16px;color:var(--faint);flex-shrink:0;}
-.date-trigger:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-tint);outline:none;}
+.date-trigger:focus{border-color:var(--focus-border);box-shadow:none;outline:none;}
 .dp-overlay{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:24px;}
 .dp-overlay.hidden{display:none;}
 .dp-modal{width:100%;max-width:320px;max-height:calc(100% - 8px);overflow-y:auto;background:var(--surface);border-radius:14px;padding:16px;box-shadow:var(--shadow-lg);}
@@ -118,7 +120,7 @@ input::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.6;}
 .dp-cell.selected{background:#1A1A1A;color:#fff;font-weight:700;}
 .dp-footer{display:flex;gap:8px;margin-top:14px;}
 .dp-footer button{flex:1;padding:10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface-2);color:var(--white);font-family:var(--fd);font-weight:600;font-size:11px;letter-spacing:.6px;text-transform:uppercase;cursor:pointer;}
-.dp-today{border-color:var(--red) !important;color:var(--red) !important;}
+.dp-today{border-color:var(--border-2) !important;color:var(--red) !important;}
 
 /* ── Chips (type / unit selection) ─────────────────────── */
 .chip-row{display:flex;gap:8px;}
@@ -209,3 +211,6 @@ table.data .row-del .ph,table.data .row-del i,table.data .row-del svg{font-size:
 /* The checkbox only requests a server-side persistent session. */
 .login-remember{display:flex;align-items:center;gap:8px;font:500 12px/1.4 var(--fb);color:var(--dim);cursor:pointer;margin:1px 0 4px;text-align:left;}
 .login-remember input{width:15px!important;height:15px!important;margin:0;accent-color:var(--red);cursor:pointer;flex:none;}
+
+/* Neutral keyboard focus across controls. Mouse clicks do not show an extra ring. */
+:where(button,a,[role=button],[role=option],input[type=checkbox],input[type=radio]):focus-visible{outline:2px solid var(--focus-border);outline-offset:2px;}

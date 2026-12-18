@@ -1,4 +1,5 @@
 :root{
+  --focus-border:#747a80;
     --surface:#FFFFFF;
     --surface-2:#F9F7F5;
     --border:#E5E3E0;
@@ -15,6 +16,7 @@
     --font-mono:'IBM Plex Mono',monospace;
   }
   html[data-theme="dark"]{
+  --focus-border:#a1a8af;
     --surface:#1C1C1C;
     --surface-2:#242424;
     --border:#333333;
@@ -47,7 +49,7 @@
   .login-form{display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;}
   .login-form input{width:100%;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);color:var(--white);font-family:var(--font-mono);font-size:14px;outline:none;transition:all .15s;}
   .login-form input::placeholder{color:var(--faint);}
-  .login-form input:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-tint);}
+  .login-form input:focus{border-color:var(--focus-border);box-shadow:none;}
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);color:var(--white);font-family:var(--font-display);font-weight:600;font-size:12px;letter-spacing:0.8px;text-transform:uppercase;cursor:pointer;transition:all .15s;width:100%;}
   .btn:hover{background:var(--surface-2);border-color:var(--border-2);}
   .btn i,.btn svg{font-size:15px;}
@@ -67,3 +69,6 @@
 .login-form label{font-size:13px;color:var(--dim)}
 #reset-fields{display:flex;flex-direction:column;gap:10px}
 #recovery-account{width:100%;padding:10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--white)}
+
+/* Neutral keyboard focus across controls. Mouse clicks do not show an extra ring. */
+:where(button,a,[role=button],[role=option],input[type=checkbox],input[type=radio]):focus-visible{outline:2px solid var(--focus-border);outline-offset:2px;}
