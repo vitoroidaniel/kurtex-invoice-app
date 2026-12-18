@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '39';
+const APP_BUILD = '40';
 
 let user = null;
 let entries = [];
@@ -94,12 +94,13 @@ function mergeEntries(serverEntries, queued){
 function updateSyncIndicator(forceOffline=false){
   const pill = document.getElementById('sync-pill'), label = document.getElementById('sync-label');
   if(!pill || !label) return;
-  const q = readOfflineQueue().length;
+  const queue=readOfflineQueue(),q=queue.length;
   const offline = forceOffline || !navigator.onLine;
-  const needsReview=readOfflineQueue().filter(e=>e.syncError).length;
+  const needsReview=queue.filter(e=>e.syncError).length;
+  pill.classList.toggle('hidden',!offline&&!q);
   pill.classList.toggle('offline', offline);
   pill.classList.toggle('syncing', !offline && q>0);
-  label.textContent = needsReview ? needsReview+' pending review' : offline ? (q ? `Offline · ${q} waiting` : 'Offline') : (q ? `Syncing · ${q}` : 'Synced');
+  label.textContent = needsReview ? needsReview+' pending review' : offline ? (!navigator.onLine ? (q ? `Offline · ${q} waiting` : 'Offline') : 'Connection interrupted') : (q ? `Syncing · ${q}` : '');
 }
 async function flushOfflineQueue(){
   if(!navigator.onLine || !user) { updateSyncIndicator(true); return; }
@@ -281,7 +282,7 @@ async function doSync(){
     document.dispatchEvent(new CustomEvent('oillog-sync'));
     if(document.getElementById('screen-list').classList.contains('active')) renderList();
     if(document.getElementById('screen-units')?.classList.contains('active'))renderUnitsPage();
-  } catch(e) { updateSyncIndicator(!navigator.onLine); }
+  } catch(e) { updateSyncIndicator(true); }
 }
 
 async function fetchAllEntries(){
@@ -296,7 +297,7 @@ async function fetchAllEntries(){
     updateSyncIndicator();
     document.dispatchEvent(new CustomEvent('oillog-sync'));
     return entries;
-  } catch(e) { updateSyncIndicator(!navigator.onLine); return entries; }
+  } catch(e) { updateSyncIndicator(true); return entries; }
 }
 
 // ── Enter app ──────────────────────────────────────────────────────────────

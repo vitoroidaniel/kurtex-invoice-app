@@ -697,3 +697,11 @@ html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
 #search-results table.data td.mono,#search-results table.data td.num{font-weight:500;font-variant-numeric:tabular-nums;}
 #search-results table.data tbody tr:hover,#units-results table.data tbody tr:hover,#activity-list table.data tbody tr:hover{background:var(--surface-2);}
 #units-results .table-unit-link,#search-results .table-unit-link,#activity-list .table-unit-link{font:600 13px var(--fb);color:var(--white);}
+
+/* Flat single-row desktop tools. */
+.app-header.workspace-header{height:56px;min-height:56px;padding-right:20px;}
+.workspace-header .head-right{gap:20px;}
+.workspace-header .header-clock{padding:0;}
+.workspace-header .header-actions{gap:3px;}
+.workspace-header .header-action.export-trigger{padding:0;width:34px;}
+@media(max-width:1100px){.workspace-header .head-right{gap:12px;}.workspace-header .clock-date{display:none;}}

@@ -1,17 +1,25 @@
-.oil-confirm-dialog{box-sizing:border-box;padding:0;border:1px solid var(--border,#d8dadd);background:var(--surface,#fff);color:var(--white,#202326);border-radius:12px;width:min(430px,calc(100vw - 30px));max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 16px 50px rgba(0,0,0,.19);font:400 14px/1.5 Inter,system-ui,sans-serif;animation:oil-dialog-in .2s cubic-bezier(.2,.75,.25,1) both}
-.oil-confirm-dialog::backdrop{background:rgba(20,23,26,.22);}
-.oil-confirm-dialog form{padding:22px;display:grid;gap:13px;margin:0}
+/* Compact shared confirmation dialog. No visible dialog border or browser outline. */
+.oil-confirm-dialog{box-sizing:border-box;padding:0;border:0;outline:0!important;background:var(--surface,#fff);color:var(--white,#202326);border-radius:10px;width:min(340px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;box-shadow:0 8px 36px rgba(0,0,0,.16);font:400 13px/1.5 var(--fb,system-ui),sans-serif;animation:oil-dialog-in .16s ease-out both}
+.oil-confirm-dialog:focus,.oil-confirm-dialog:focus-visible{outline:0!important}
+.oil-confirm-dialog::backdrop{background:rgba(20,23,26,.09)}
+html[data-theme=dark] .oil-confirm-dialog{box-shadow:0 8px 36px rgba(0,0,0,.5)}
+.oil-confirm-dialog form{padding:17px 18px 11px;display:grid;gap:10px;margin:0;outline:0}
 .oil-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.oil-dialog-heading h2{font:600 18px/1.3 Inter,system-ui,sans-serif;margin:0;color:inherit}
-.oil-dialog-heading button{font:400 24px/1 system-ui;border:0;background:transparent;color:var(--dim,#686b70);cursor:pointer;padding:0 4px}
-.oil-confirm-dialog p{margin:0;color:var(--dim,#686b70);white-space:pre-line;font:400 13px/1.6 Inter,system-ui,sans-serif;overflow-wrap:anywhere}
-.oil-dialog-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px}
-.oil-dialog-actions button{padding:10px 13px;min-height:38px;border-radius:7px;font:500 13px Inter,system-ui,sans-serif;cursor:pointer;border:1px solid var(--border,#d8dadd);background:var(--surface,#fff);color:var(--white,#202326)}
-.oil-dialog-actions button:hover{background:var(--surface-2,#efefef)}
-.oil-dialog-actions .oil-dialog-confirm{background:var(--action-bg,#343b43);color:var(--action-fg,#fff);border-color:transparent}
-.oil-dialog-actions .oil-dialog-confirm.danger{background:#C8102E;color:#fff}
-.oil-dialog-actions button:disabled{opacity:.45;cursor:not-allowed}
-.oil-dialog-input{display:grid;gap:5px}.oil-dialog-input label{font-size:12px;color:var(--dim,#686b70)}.oil-dialog-input input{padding:10px;width:100%;box-sizing:border-box;border:1px solid var(--border,#d8dadd);background:var(--surface,#fff);color:inherit;border-radius:7px;font:400 14px Inter,system-ui,sans-serif}
+.oil-dialog-heading h2{font:600 16px/1.3 var(--fb,system-ui),sans-serif;margin:0;color:inherit}
+.oil-dialog-heading button{font:400 20px/1 system-ui,sans-serif;border:0;background:transparent;color:var(--dim,#686b70);cursor:pointer;padding:0;width:24px;height:24px;border-radius:4px}
+.oil-confirm-dialog p{margin:0;color:var(--dim,#686b70);white-space:pre-line;font:400 13px/1.5 var(--fb,system-ui),sans-serif;overflow-wrap:anywhere}
+.oil-dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px}
+.oil-dialog-actions button{padding:5px 0;min-height:32px;border-radius:3px;font:500 13px/1.3 var(--fb,system-ui),sans-serif;cursor:pointer;border:0;background:transparent;color:var(--dim,#686b70);box-shadow:none}
+.oil-dialog-actions button:hover,.oil-dialog-heading button:hover{color:var(--white,#202326)}
+.oil-dialog-actions .oil-dialog-confirm{margin-left:auto;color:var(--white,#202326);font-weight:600}
+.oil-dialog-actions .oil-dialog-confirm.danger{color:var(--red,#C8102E);background:transparent}
+html[data-theme=dark] .oil-dialog-confirm.danger{color:#ff7187}
+.oil-dialog-actions button:hover,.oil-dialog-actions button:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.oil-dialog-actions button:focus-visible,.oil-dialog-heading button:focus-visible{outline:0!important;box-shadow:none}
+.oil-dialog-heading button:focus-visible{text-decoration:underline}
+.oil-dialog-actions button:disabled{opacity:.45;cursor:not-allowed;text-decoration:none}
+.oil-dialog-input{display:grid;gap:5px}.oil-dialog-input label{font-size:12px;color:var(--dim,#686b70)}.oil-dialog-input input{padding:8px;width:100%;box-sizing:border-box;border:1px solid var(--border,#d8dadd);background:var(--surface,#fff);color:inherit;border-radius:6px;font:400 13px/1.4 var(--fb,system-ui),sans-serif}
 .oil-confirm-dialog .hidden{display:none!important}
-@keyframes oil-dialog-in{from{opacity:0;transform:translateY(5px) scale(.98)}to{opacity:1;transform:none}}
+@media(pointer:coarse){.oil-dialog-actions button{min-height:40px;padding:8px 2px}.oil-dialog-heading button{width:32px;height:32px}}
+@keyframes oil-dialog-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.oil-confirm-dialog{animation:none}}

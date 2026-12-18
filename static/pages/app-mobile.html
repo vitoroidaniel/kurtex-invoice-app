@@ -13,9 +13,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=39">
-<link rel="stylesheet" href="css/app-mobile.css?v=39">
-<link rel="stylesheet" href="/css/dialogs.css?v=39">
+<link rel="stylesheet" href="css/app-base.css?v=40">
+<link rel="stylesheet" href="css/app-mobile.css?v=40">
+<link rel="stylesheet" href="/css/dialogs.css?v=40">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -71,10 +71,10 @@
 <header class="app-header workspace-header" id="workspace-header">
  <div class="header-location"><span class="ph ph-squares-four header-section-icon" id="head-icon" aria-hidden="true"></span><h1 class="head-title" id="head-title">New oil change</h1></div>
  <div class="head-right">
-  <span class="sync-pill" id="sync-pill" role="status"><span class="sync-dot"></span><span id="sync-label">Synced</span></span>
-  <div class="header-clock" aria-label="Chicago clock"><div class="clock-content"><div class="clock-time"><span id="chicago-time">--:--</span><small id="chicago-period"></small></div><div class="clock-caption">Chicago <span aria-hidden="true">·</span> <span id="chicago-date">—</span></div></div></div>
+  <span class="sync-pill hidden" id="sync-pill" role="status"><span class="ph ph-warning-circle" aria-hidden="true"></span><span id="sync-label"></span></span>
+  <div class="header-clock" aria-label="Chicago clock" title="Chicago · Central Time"><span class="clock-date" id="chicago-date"></span><span class="clock-time"><span id="chicago-time">--:--</span><small id="chicago-period"></small></span><span class="clock-zone">CT</span></div>
   <div class="header-actions">
-   <button type="button" class="header-action export-trigger" id="header-export" aria-label="Export records" aria-expanded="false" aria-controls="export-panel" title="Export records"><span class="ph ph-export" aria-hidden="true"></span><span class="export-label">Export</span></button>
+   <button type="button" class="header-action export-trigger" id="header-export" aria-label="Export records" aria-expanded="false" aria-controls="export-panel" title="Export records"><span class="ph ph-download-simple" aria-hidden="true"></span></button>
    <button type="button" class="header-action" id="header-notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" title="Notifications"><span class="ph ph-bell" aria-hidden="true"></span><span class="notification-badge hidden" id="notification-badge"></span></button>
    <button type="button" class="header-action theme-toggle" id="header-theme" aria-label="Switch to dark theme" title="Switch theme" onclick="setWorkspaceTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')"><span class="ph ph-moon" aria-hidden="true"></span></button>
   </div>
@@ -211,7 +211,7 @@
    <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
    <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-   <div class="settings-line"><span>App version</span><strong data-build>39</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>40</strong></div>
   </section>
  </div>
  <div class="settings-column">
@@ -245,11 +245,11 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="/js/dialogs.js?v=39"></script>
-<script src="js/app.js?v=39"></script>
-<script src="js/main-security.js?v=39"></script>
-<script src="js/workspace-header.js?v=39"></script>
-<script src="/js/saved-accounts.js?v=39"></script>
+<script src="/js/dialogs.js?v=40"></script>
+<script src="js/app.js?v=40"></script>
+<script src="js/main-security.js?v=40"></script>
+<script src="js/workspace-header.js?v=40"></script>
+<script src="/js/saved-accounts.js?v=40"></script>
 </body>
 </html>
 

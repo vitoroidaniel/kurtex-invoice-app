@@ -19,3 +19,17 @@ for (const name of ['app-desktop','app-mobile']){
 assert.ok(app.includes("document.startViewTransition"));
 assert.ok(app.includes("prefers-reduced-motion: reduce"));
 console.log('Header: unique shared controls, notifications watermark, safe CSV, theme fallback passed');
+
+// Normal successful sync is silent; offline, queued and rejected writes remain explicit.
+let queue=[],hidden=false,label={textContent:''};
+const pill={classList:{toggle(name,value){if(name==='hidden')hidden=value;}}};
+const syncContext={document:{getElementById:id=>id==='sync-pill'?pill:label},navigator:{onLine:true},readOfflineQueue:()=>queue};
+vm.createContext(syncContext);
+vm.runInContext(app.slice(app.indexOf('function updateSyncIndicator('),app.indexOf('async function flushOfflineQueue(')),syncContext);
+syncContext.updateSyncIndicator();assert.equal(hidden,true);assert.equal(label.textContent,'');
+queue=[{id:1}];syncContext.updateSyncIndicator();assert.equal(hidden,false);assert.equal(label.textContent,'Syncing · 1');
+queue=[{id:1,syncError:true}];syncContext.updateSyncIndicator();assert.equal(label.textContent,'1 pending review');
+queue=[];syncContext.navigator.onLine=false;syncContext.updateSyncIndicator();assert.equal(hidden,false);assert.equal(label.textContent,'Offline');
+syncContext.navigator.onLine=true;syncContext.updateSyncIndicator(true);assert.equal(hidden,false);assert.equal(label.textContent,'Connection interrupted');
+syncContext.updateSyncIndicator();assert.equal(hidden,true);
+console.log('Header sync indicator: silent success and visible exception states passed');
