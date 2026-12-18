@@ -53,7 +53,7 @@ DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
 # is instantly visible instead of silently serving an old layout.
 # Must match the build baked into static/js/app.js (?v=N) and the service worker
 # (oillog-vN), otherwise the client wipes its cache and reloads on every load.
-APP_BUILD = "25"
+APP_BUILD = "26"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
@@ -518,5 +518,6 @@ if __name__ == "__main__":
     debug = os.getenv("FLASK_DEBUG", "").lower() in ("1", "true", "yes", "on")
     backup.start_scheduler()
     app.run(host="0.0.0.0", port=port, debug=debug)
+
 
 

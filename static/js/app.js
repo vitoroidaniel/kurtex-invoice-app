@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '25';
+const APP_BUILD = '26';
 
 let user = null;
 let entries = [];
@@ -70,6 +70,7 @@ function readCachedEntries(){
 function writeCachedEntries(){
   if(!user) return;
   try { localStorage.setItem(userCacheKey(), JSON.stringify(entries)); } catch(e) {}
+  renderHomeRecentRecords();
 }
 function userQueueKey(){ return OFFLINE_QUEUE_KEY + '_' + (user?.id || user?.username || 'guest'); }
 function readOfflineQueue(){
@@ -294,7 +295,7 @@ async function enterApp(){
 
 // Screen titles for the desktop header (mobile keeps its own in-screen topbars).
 const SCREEN_META = {
-  add:      { title:'New oil change',  sub:'Complete after each invoice from the shop.' },
+  add:      { title:'New oil change',  sub:'Record the service details from your shop invoice.' },
   list:     { title:'Oil change list', sub:'Every record logged by the team.' },
   search:   { title:'Search records',  sub:'Find units, filter dates, and open unit history.' },
   activity: { title:'Activity',        sub:'Recent changes made in OILLOG.' },
@@ -314,6 +315,7 @@ function showScreen(name){
     headTitle.textContent = meta.title;
     document.getElementById('head-sub').textContent = meta.sub;
   }
+  if(name==='add') renderHomeRecentRecords();
   if(name==='list'){ fetchAllEntries().then(list=>{ entries=list; renderList(); }); }
   if(name==='search'){ fetchAllEntries().then(list=>{ entries=list; renderSearch(); }); }
   if(name==='activity'){ loadActivity(); }
@@ -336,7 +338,7 @@ function resetAddForm(){
   if(btn) btn.innerHTML='<span class="ph ph-plus"></span> Add record';
   const title=document.getElementById('head-title');
   const sub=document.getElementById('head-sub');
-  if(title && document.getElementById('screen-add')?.classList.contains('active')){ title.textContent='New oil change'; sub.textContent='Complete after each invoice from the shop.'; }
+  if(title && document.getElementById('screen-add')?.classList.contains('active')){ title.textContent='New oil change'; sub.textContent='Record the service details from your shop invoice.'; }
 }
 
 function editEntry(id){
@@ -397,12 +399,12 @@ async function saveEditModal(event){
 
 function selectType(t){
   currentType = t;
-  document.querySelectorAll('.chip[data-type]').forEach(c=>c.classList.toggle('active', c.dataset.type===t));
+  document.querySelectorAll('.chip[data-type]').forEach(c=>{const active=c.dataset.type===t;c.classList.toggle('active',active);if(c.tagName==='BUTTON')c.setAttribute('aria-pressed',String(active));});
   selectUnit(t === 'R' ? 'hr' : 'mi');
 }
 function selectUnit(u){
   currentUnit = u;
-  document.querySelectorAll('.chip[data-unit]').forEach(c=>c.classList.toggle('active', c.dataset.unit===u));
+  document.querySelectorAll('.chip[data-unit]').forEach(c=>{const active=c.dataset.unit===u;c.classList.toggle('active',active);if(c.tagName==='BUTTON')c.setAttribute('aria-pressed',String(active));});
   document.getElementById('f-value-label').innerHTML = (u==='hr' ? '<i class="ph ph-clock"></i>Engine hours' : '<i class="ph ph-pulse"></i>Mileage');
   document.getElementById('f-value').placeholder = u === 'hr' ? 'ex. 20205' : 'ex. 304670';
   icons();
@@ -458,6 +460,24 @@ function setScope(s){
 function typeIcon(t){ return t==='T' ? 'truck' : 'wind'; }
 function unitSuffix(u){ return u==='hr' ? 'hrs' : 'mi'; }
 function typeLabel(t){ return t==='T' ? 'Truck' : 'Reefer'; }
+
+// Desktop home uses the already-synced record list; no additional API calls.
+function renderHomeRecentRecords(){
+  const body=document.getElementById('home-recent-records');
+  if(!body || !document.getElementById('screen-add')?.classList.contains('active')) return;
+  const latest=[...entries].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)||String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);
+  const frag=document.createDocumentFragment();
+  for(const entry of latest){
+    const tr=document.createElement('tr');
+    const reading=Number(entry.value);
+    [entry.unit||'—',typeLabel(entry.type),entry.date?formatDate(entry.date):'—',entry.addedBy||'—',Number.isFinite(reading)?reading.toLocaleString('en-US')+' '+unitSuffix(entry.unitOfValue):'—'].forEach(value=>{
+      const td=document.createElement('td');td.textContent=value;tr.append(td);
+    });
+    frag.append(tr);
+  }
+  if(!latest.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='recent-empty';td.textContent='No records yet.';tr.append(td);frag.append(tr);}
+  body.replaceChildren(frag);
+}
 
 function renderList(){
   const container = document.getElementById('list-container');
@@ -953,5 +973,6 @@ function saveName(){
     if(isAddScreenActive && window.innerWidth < 860) e.preventDefault();
   }, { passive: false });
 })();
+
 
 

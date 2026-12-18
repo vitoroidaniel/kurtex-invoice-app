@@ -7,10 +7,10 @@
 <meta name="theme-color" content="#253C6D">
 <link rel="icon" href="icons/icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=25">
-<link rel="stylesheet" href="css/app-desktop.css?v=25">
+<link rel="stylesheet" href="css/app-base.css?v=26">
+<link rel="stylesheet" href="css/app-desktop.css?v=26">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -66,16 +66,15 @@
 
   <!-- ── Sidebar ────────────────────────────────────────── -->
   <aside class="sidebar" id="sidebar">
-    <div class="side-section-label">Workspace</div>
+    <div class="side-brand">OIL<span>LOG</span></div>
     <nav class="side-nav">
-      <button type="button" class="side-navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle"></span>Add record</button>
+      <button type="button" class="side-navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle"></span>New oil change</button>
       <button type="button" class="side-navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list"></span>Records</button>
       <button type="button" class="side-navbtn" data-screen="search" onclick="showScreen('search')"><span class="ph ph-magnifying-glass"></span>Search</button>
       <button type="button" class="side-navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise"></span>Activity</button>
       <button type="button" class="side-navbtn" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six"></span>Settings</button>
     </nav>
     <div class="side-foot">
-      <div class="side-live"><span class="dot"></span><div><strong>Live system</strong><small>Chicago time · Central · <span class="side-chicago-time chicago-time">--:-- -- CT</span></small></div></div>
       <div class="side-user">
         <div class="avatar"><span class="ph ph-user"></span></div>
         <div class="who">
@@ -92,11 +91,11 @@
     <header class="app-header">
       <div>
         <h1 class="head-title" id="head-title">New oil change</h1>
-        <p class="head-sub" id="head-sub">Complete after each invoice from the shop.</p>
+        <p class="head-sub" id="head-sub">Record the service details from your shop invoice.</p>
       </div>
       <div class="head-right">
         <span class="sync-pill" id="sync-pill"><span class="sync-dot"></span><span id="sync-label">Synced</span></span>
-        <span class="live-pill"><span class="s-dot"></span> Live <span class="chicago-time" id="chicago-time">--:-- -- CT</span></span>
+        <span class="header-clock" title="Chicago time"><span class="ph ph-clock"></span><span class="chicago-time" id="chicago-time">--:-- -- CT</span></span>
       </div>
     </header>
 
@@ -120,46 +119,51 @@
 
       <!-- ─ Add (two-column form) ─────────────────────────── -->
       <section class="screen" id="screen-add">
-        <form id="entry-form">
-          <div class="card">
-            <div class="field">
-              <label class="field-label" for="f-date-trigger"><span class="ph ph-calendar-blank"></span>Date of oil change</label>
-              <button type="button" class="date-trigger" id="f-date-trigger" onclick="openDatePicker()">
-                <span id="f-date-display" class="placeholder">Select date</span>
-                <span class="ph ph-caret-down"></span>
-              </button>
-              <input type="hidden" id="f-date" required>
-            </div>
-            <div class="field">
-              <label class="field-label"><span class="ph ph-grid-four"></span>Unit type</label>
-              <div class="chip-row">
-                <div class="chip active" data-type="T" onclick="selectType('T')"><span class="ph ph-truck"></span>TRUCK</div>
-                <div class="chip" data-type="R" onclick="selectType('R')"><span class="ph ph-wind"></span>REEFER</div>
+        <form id="entry-form" class="entry-workspace">
+          <div class="entry-columns">
+            <section class="entry-section" aria-labelledby="vehicle-heading">
+              <div class="entry-section-head"><h2 id="vehicle-heading">Vehicle details</h2><span class="ph ph-truck" aria-hidden="true"></span></div>
+              <div class="field">
+                <label class="field-label" id="unit-type-label">Unit type</label>
+                <div class="chip-row" role="group" aria-labelledby="unit-type-label">
+                  <button type="button" class="chip active" data-type="T" aria-pressed="true" onclick="selectType('T')"><span class="ph ph-truck"></span>Truck</button>
+                  <button type="button" class="chip" data-type="R" aria-pressed="false" onclick="selectType('R')"><span class="ph ph-wind"></span>Reefer</button>
+                </div>
               </div>
-            </div>
-            <div class="field">
-              <label class="field-label" for="f-unit"><span class="ph ph-hash"></span>Unit number</label>
-              <input type="text" id="f-unit" placeholder="ex. 437 / R162" required autocomplete="off">
-            </div>
-            <div class="field">
-              <label class="field-label" for="f-value" id="f-value-label"><span class="ph ph-pulse"></span>Mileage</label>
-              <input type="number" inputmode="numeric" id="f-value" placeholder="ex. 304670" required>
-              <div class="unit-toggle">
-                <div class="chip active" data-unit="mi" onclick="selectUnit('mi')"><span class="ph ph-map-pin"></span>MILES</div>
-                <div class="chip" data-unit="hr" onclick="selectUnit('hr')"><span class="ph ph-clock"></span>ENGINE HOURS</div>
+              <div class="field">
+                <label class="field-label" for="f-unit">Unit number</label>
+                <input type="text" id="f-unit" placeholder="e.g. 437 or R162" required autocomplete="off">
               </div>
-            </div>
-            <div class="field form-actions">
-              <button type="submit" class="btn btn-primary add-record-btn">
-                <span class="ph ph-plus"></span> Add record
-              </button>
-              <div class="form-note">
-                <span class="ph ph-info"></span>
-                <span>Save this oil change to the records list.</span>
+            </section>
+            <section class="entry-section" aria-labelledby="service-heading">
+              <div class="entry-section-head"><h2 id="service-heading">Service details</h2><span class="ph ph-wrench" aria-hidden="true"></span></div>
+              <div class="field">
+                <label class="field-label" for="f-date-trigger">Date of oil change</label>
+                <button type="button" class="date-trigger" id="f-date-trigger" onclick="openDatePicker()">
+                  <span id="f-date-display" class="placeholder">Select date</span><span class="ph ph-calendar-blank"></span>
+                </button>
+                <input type="hidden" id="f-date" required>
               </div>
-            </div>
+              <div class="field">
+                <label class="field-label" for="f-value" id="f-value-label">Mileage</label>
+                <input type="number" inputmode="numeric" id="f-value" placeholder="e.g. 304670" required>
+                <div class="unit-toggle" role="group" aria-label="Measurement unit">
+                  <button type="button" class="chip active" data-unit="mi" aria-pressed="true" onclick="selectUnit('mi')">Miles</button>
+                  <button type="button" class="chip" data-unit="hr" aria-pressed="false" onclick="selectUnit('hr')">Engine hours</button>
+                </div>
+              </div>
+            </section>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-plus"></span> Add record</button>
           </div>
         </form>
+        <section class="recent-records" aria-labelledby="recent-records-title">
+          <div class="recent-head"><h2 id="recent-records-title">Recent oil changes</h2><button type="button" class="recent-view" onclick="showScreen('list')">View all records <span class="ph ph-arrow-right"></span></button></div>
+          <div class="recent-table-wrap">
+            <table class="recent-table"><thead><tr><th>Unit</th><th>Type</th><th>Service date</th><th>Recorded by</th><th>Reading</th></tr></thead><tbody id="home-recent-records"><tr><td colspan="5" class="recent-empty">No records yet.</td></tr></tbody></table>
+          </div>
+        </section>
       </section>
 
       <!-- ─ List (stat cards + table) ─────────────────────── -->
@@ -264,8 +268,9 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=25"></script>
+<script src="js/app.js?v=26"></script>
 </body>
 </html>
+
 
 
