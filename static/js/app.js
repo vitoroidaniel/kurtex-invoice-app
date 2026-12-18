@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '35';
+const APP_BUILD = '36';
 
 let user = null;
 let entries = [];
@@ -17,6 +17,8 @@ let currentScope = 'all';
 let searchType = 'all';
 let searchResults = [];
 let activityEntries = [];
+let unitProfiles={},serviceIntervals={},unitStatusFilter='all';
+let activityLimit=100,activityFilterSignature='';
 let editingEntryId = null;
 let syncTimer = null;
 
@@ -92,9 +94,10 @@ function updateSyncIndicator(forceOffline=false){
   if(!pill || !label) return;
   const q = readOfflineQueue().length;
   const offline = forceOffline || !navigator.onLine;
+  const needsReview=readOfflineQueue().filter(e=>e.syncError).length;
   pill.classList.toggle('offline', offline);
   pill.classList.toggle('syncing', !offline && q>0);
-  label.textContent = offline ? (q ? `Offline · ${q} waiting` : 'Offline') : (q ? `Syncing · ${q}` : 'Synced');
+  label.textContent = needsReview ? needsReview+' pending review' : offline ? (q ? `Offline · ${q} waiting` : 'Offline') : (q ? `Syncing · ${q}` : 'Synced');
 }
 async function flushOfflineQueue(){
   if(!navigator.onLine || !user) { updateSyncIndicator(true); return; }
@@ -102,11 +105,13 @@ async function flushOfflineQueue(){
   if(!q.length){ updateSyncIndicator(); return; }
   updateSyncIndicator();
   for(const entry of [...q]){
+    if(entry.syncError)continue;
     try {
       const res = await api('POST','/api/entries',entry);
       if(res && res.id) removeQueuedEntry(entry.id);
     } catch(err){
       if(err.message === 'unauthorized') forceRelogin('Your session has expired — please sign in again');
+      if(['duplicate_record','invalid_record','invalid_equipment','invalid_unit','invalid_date','invalid_reading'].includes(err.message)){const pending=readOfflineQueue();const row=pending.find(x=>x.id===entry.id);if(row){row.syncError=err.message;writeOfflineQueue(pending);}continue;}
       updateSyncIndicator(!navigator.onLine);
       return;
     }
@@ -261,9 +266,11 @@ async function doSync(){
     await flushOfflineQueue();
     const data = await api('GET', '/api/sync');
     entries = mergeEntries(data.entries || [], readOfflineQueue());
+    unitProfiles=data.units && !Array.isArray(data.units)?data.units:{};serviceIntervals=data.settings||{};
     writeCachedEntries();
     updateSyncIndicator();
     if(document.getElementById('screen-list').classList.contains('active')) renderList();
+    if(document.getElementById('screen-units')?.classList.contains('active'))renderUnitsPage();
   } catch(e) { updateSyncIndicator(!navigator.onLine); }
 }
 
@@ -274,6 +281,7 @@ async function fetchAllEntries(){
     await flushOfflineQueue();
     const data = await api('GET', '/api/sync');
     entries = mergeEntries(data.entries || [], readOfflineQueue());
+    unitProfiles=data.units && !Array.isArray(data.units)?data.units:{};serviceIntervals=data.settings||{};
     writeCachedEntries();
     updateSyncIndicator();
     return entries;
@@ -321,6 +329,7 @@ async function enterApp(){
 const SCREEN_META = {
   add:      { title:'New oil change',  sub:'Record the service details from your shop invoice.' },
   list:     { title:'Records', sub:'Find and manage oil change records.' },
+  units: {title:'Units',sub:'Service status by equipment.'},
   activity: { title:'Activity',        sub:'Recent changes made in OILLOG.' },
   settings: { title:'Settings',        sub:'Your profile and workspace details.' },
   login:    { title:'Sign in',         sub:'' },
@@ -342,12 +351,14 @@ function showScreen(name){
   if(meta && headTitle){
     headTitle.textContent = meta.title;
     const sub=document.getElementById('head-sub');if(sub)sub.textContent=meta.sub;
-    const icon=document.getElementById('head-icon');if(icon)icon.className='ph ph-'+({add:'plus-circle',list:'list',search:'magnifying-glass',activity:'clock-counter-clockwise',settings:'gear-six'}[name]||'squares-four')+' header-section-icon';
+    const icon=document.getElementById('head-icon');if(icon)icon.className='ph ph-'+({add:'plus-circle',list:'list',units:'truck',search:'magnifying-glass',activity:'clock-counter-clockwise',settings:'gear-six'}[name]||'squares-four')+' header-section-icon';
   }
   if(name==='list'){ renderList(); fetchAllEntries().then(list=>{ entries=list; if(document.getElementById('screen-list')?.classList.contains('active'))renderList(); }); }
-  if(name==='activity'){ loadActivity(); }
+  if(name==='units'){renderUnitsPage();fetchAllEntries().then(()=>{if(document.getElementById('screen-units')?.classList.contains('active'))renderUnitsPage();});}
+  if(name==='activity'){ activityLimit=100;loadActivity(); }
   updateListQuickActions(name);
   if(name==='settings') renderSettings();
+  document.dispatchEvent(new CustomEvent('oillog-screen',{detail:name}));
 }
 
 function updateListQuickActions(name){
@@ -420,12 +431,12 @@ async function saveEditModal(event){
   if(!date){ toast('⚠ Select a date'); return; }
   if(date>chicagoTodayISO()){ toast('⚠ Date cannot be in the future'); return; }
   if(!unit){ toast('⚠ Enter a unit number'); return; }
-  if(!valueRaw || !Number.isFinite(value) || value<0){ toast('⚠ Enter a valid mileage / engine hours value'); return; }
-  const updated={...old,date,type,unit,unitOfValue:type==='R'?'hr':'mi',value:String(value),editedAt:Date.now()};
+  if(!valueRaw || !Number.isFinite(value) || value<0 || !Number.isInteger(value) || value>1000000000){ toast('Enter a valid whole-number mileage / engine hours value'); return; }
+  const updated={...old,date,type,unit,unitOfValue:type===old.type?old.unitOfValue:(type==='R'?'hr':'mi'),value:String(value),editedAt:Date.now()};
   const id=editingEntryId;editSaving=true;
   const submit=event.currentTarget.querySelector('button[type=submit]');if(submit)submit.disabled=true;
   try{
-    await api('PUT','/api/entries/'+encodeURIComponent(id),updated);
+    try{await api('PUT','/api/entries/'+encodeURIComponent(id),updated);}catch(err){if(err.message!=='duplicate_record')throw err;if(!confirm('A matching oil change already exists. Save anyway?'))return;await api('PUT','/api/entries/'+encodeURIComponent(id),{...updated,confirmDuplicate:true});}
     entries=entries.map(x=>String(x.id)===String(id)?updated:x);
     writeCachedEntries();
     editSaving=false;closeEditModal();
@@ -459,6 +470,10 @@ function addOrSave(){
   }
 }
 
+function sameOilChange(a,b){
+  return String(a.unit||'').trim().toLowerCase()===String(b.unit||'').trim().toLowerCase()&&a.type===b.type&&a.date===b.date&&a.unitOfValue===b.unitOfValue&&Number(a.value)===Number(b.value);
+}
+
 // ── Submit form ────────────────────────────────────────────────────────────
 document.getElementById('entry-form').addEventListener('submit', async function(e){
   e.preventDefault();
@@ -472,11 +487,34 @@ document.getElementById('entry-form').addEventListener('submit', async function(
   if(dateField.value > chicagoTodayISO()){ toast('⚠ Date cannot be in the future'); return; }
 
 
+  if(value>1000000000||!Number.isInteger(value)||unit.length>64){toast('Enter a valid whole-number reading and unit number');return;}
   const now=Date.now();
   const entry={id:now+'_'+Math.random().toString(36).slice(2,8),date:dateField.value,type:currentType,unit,unitOfValue:currentUnit,value:String(value),addedBy:user?user.name:'Unknown',sent:false,createdAt:now};
-  entries=mergeEntries([entry],entries); writeCachedEntries(); queueEntry(entry);
-  document.getElementById('f-unit').value=''; document.getElementById('f-value').value=''; document.getElementById('f-unit').focus(); updateSyncIndicator();
-  if(navigator.onLine){ await flushOfflineQueue(); writeCachedEntries(); toast('✓ Saved: '+entry.unit); } else toast('✓ Saved offline: '+entry.unit);
+  if(entries.some(row=>sameOilChange(row,entry))){
+    if(!confirm('A record with this unit, date and reading already exists. Save another record anyway?'))return;
+    entry.confirmDuplicate=true;
+  }
+  const submit=e.currentTarget.querySelector('button[type=submit]');
+  if(submit?.disabled)return;
+  if(submit)submit.disabled=true;
+  let saved=false;
+  try{
+    if(navigator.onLine){
+      try{
+        let result;
+        try{result=await api('POST','/api/entries',entry);}
+        catch(err){if(err.message!=='duplicate_record')throw err;if(!confirm('Another matching oil change exists. Save anyway?'))return;entry.confirmDuplicate=true;result=await api('POST','/api/entries',entry);}
+        entries=mergeEntries([result],entries);saved=true;
+      }catch(err){
+        if(['invalid_record','invalid_equipment','invalid_unit','invalid_date','invalid_reading','duplicate_record','unauthorized'].includes(err.message)){toast('Record not saved: '+err.message.replaceAll('_',' '));return;}
+        queueEntry(entry);entries=mergeEntries([entry],entries);
+      }
+    }else{queueEntry(entry);entries=mergeEntries([entry],entries);}
+    writeCachedEntries();
+    document.getElementById('f-unit').value='';document.getElementById('f-value').value='';document.getElementById('f-unit').focus();updateSyncIndicator();
+    toast(saved?'Oil change saved':'Saved locally — waiting to sync');
+  }finally{if(submit)submit.disabled=false;}
+
 });
 
 function chicagoTodayISO(){
@@ -502,6 +540,21 @@ function unitSuffix(u){ return u==='hr' ? 'hrs' : 'mi'; }
 function typeLabel(t){ return t==='T' ? 'Truck' : 'Reefer'; }
 
 let lastRecordRender=null;
+async function resolvePendingOilChange(id){
+  const item=readOfflineQueue().find(row=>String(row.id)===String(id));
+  if(!item)return;
+  if(item.syncError==='duplicate_record'){
+    if(!confirm('Matching oil change exists. Save this queued record anyway?'))return;
+    item.confirmDuplicate=true;delete item.syncError;
+    const queued=readOfflineQueue().map(row=>row.id===item.id?item:row);writeOfflineQueue(queued);
+    await flushOfflineQueue();await doSync();renderList();return;
+  }
+  toast('Invalid queued record. Use Delete to discard the local draft and enter a corrected record.');
+}
+function pendingReviewButton(id){
+  const item=readOfflineQueue().find(row=>String(row.id)===String(id)&&row.syncError);
+  return item?`<button type="button" class="pending-review" data-id="${escapeHtml(id)}" onclick="resolvePendingOilChange(this.dataset.id)">Review</button>`:'';
+}
 function renderList(){
   const container=document.getElementById('search-results')||document.getElementById('list-container');
   if(!container)return;
@@ -520,7 +573,7 @@ function renderList(){
     setCount('sum-reefers',filtered.filter(e=>e.type==='R').length);
   }
   // Background sync should not replace identical rows or steal focus.
-  const sig=JSON.stringify(filtered);
+  const sig=JSON.stringify(filtered)+JSON.stringify(readOfflineQueue().map(row=>[row.id,row.syncError]));
   if(lastRecordRender===sig&&container.firstChild)return;
   lastRecordRender=sig;
   if(filtered.length===0){
@@ -546,7 +599,7 @@ function renderList(){
             <div class="meta">${typeLabel(e.type)} · ${escapeHtml(e.addedBy)} · added ${formatAddedAt(e.createdAt)}</div>
           </div>
           <div class="value">${Number(e.value).toLocaleString('en-US')}<small>${unitSuffix(e.unitOfValue)}</small></div>
-          <button class="edit-mini" data-record-id="${escapeHtml(String(e.id))}" onclick="editEntry(this.dataset.recordId)" title="Edit"><span class="ph ph-pencil-simple"></span></button>
+          ${pendingReviewButton(e.id)}<button class="edit-mini" data-record-id="${escapeHtml(String(e.id))}" onclick="editEntry(this.dataset.recordId)" title="Edit"><span class="ph ph-pencil-simple"></span></button>
           <button class="del" data-record-id="${escapeHtml(String(e.id))}" onclick="deleteEntry(this.dataset.recordId)"><span class="ph ph-x"></span></button>
         </div>
       `).join('')}
@@ -581,7 +634,7 @@ function renderTable(container, filtered){
               <td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td>
               <td class="dim">${escapeHtml(e.addedBy)}</td>
               <td class="dim">${formatAddedAt(e.createdAt)}</td>
-              <td class="actions"><button class="row-edit" title="Edit record" aria-label="Edit record" data-record-id="${escapeHtml(String(e.id))}" onclick="editEntry(this.dataset.recordId)"><span class="ph ph-pencil-simple"></span></button><button class="row-del" title="Delete" data-record-id="${escapeHtml(String(e.id))}" onclick="deleteEntry(this.dataset.recordId)"><span class="ph ph-trash"></span></button></td>
+              <td class="actions">${pendingReviewButton(e.id)}<button class="row-edit" title="Edit record" aria-label="Edit record" data-record-id="${escapeHtml(String(e.id))}" onclick="editEntry(this.dataset.recordId)"><span class="ph ph-pencil-simple"></span></button><button class="row-del" title="Delete" data-record-id="${escapeHtml(String(e.id))}" onclick="deleteEntry(this.dataset.recordId)"><span class="ph ph-trash"></span></button></td>
             </tr>
           `).join('')}
         </tbody>
@@ -603,6 +656,10 @@ function formatAddedAt(ts){
 }
 
 async function deleteEntry(id){
+  if(readOfflineQueue().some(row=>String(row.id)===String(id))){
+    if(!confirm('Discard this unsynced local oil change?'))return;
+    removeQueuedEntry(id);entries=entries.filter(row=>String(row.id)!==String(id));writeCachedEntries();renderList();return;
+  }
   if(!confirm('Delete this record permanently?')) return;
   // If it has not synced yet, deleting it locally is enough — remove it from
   // the queue so it can never appear on the server later.
@@ -737,14 +794,16 @@ function renderActivity(){
     btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));
   });
   const box=document.getElementById('activity-list'); if(!box)return;
+  const sig=JSON.stringify(['activity-unit','activity-action','activity-from','activity-to'].map(id=>document.getElementById(id)?.value||''));
+  if(sig!==activityFilterSignature){activityLimit=100;activityFilterSignature=sig;}
   const rows=getActivityResults();
   const counts={total:rows.length,added:0,edited:0,deleted:0};
   rows.forEach(a=>{if(a.action==='deleted_all')counts.deleted++;else if(['added','edited','deleted'].includes(a.action))counts[a.action]++;});
   ['total','added','edited','deleted'].forEach(k=>{const el=document.getElementById('activity-'+k);if(el)el.textContent=counts[k];});
   const visible=document.getElementById('activity-visible');
-  if(visible)visible.textContent=rows.length+' '+(rows.length===1?'event':'events')+(activityEntries.length>=500?' · latest 500 available':'');
+  if(visible)visible.textContent=rows.length+' '+(rows.length===1?'event':'events');
   if(!rows.length){box.innerHTML='<div class="table-empty activity-empty"><span class="ph ph-clock-counter-clockwise"></span><p>No activity found</p><small>Try changing your filters.</small></div>';return;}
-  if(isDesktop()){renderActivityTable(box,rows);return;}
+  if(isDesktop()){renderActivityTable(box,rows.slice(0,activityLimit));if(rows.length>activityLimit)box.insertAdjacentHTML('beforeend','<button class="btn activity-more" type="button" onclick="activityLimit+=100;renderActivity()">Load older activity</button>');return;}
   const groups=[];
   rows.forEach(a=>{const day=activityDateISO(a.timestamp);let g=groups.find(x=>x.day===day);if(!g){g={day,rows:[]};groups.push(g);}g.rows.push(a);});
   box.innerHTML=groups.map(g=>`<section class="activity-group"><div class="activity-day"><span>${activityDayLabel(g.day)}</span><em>${g.rows.length} ${g.rows.length===1?'event':'events'}</em></div>${g.rows.map(a=>{
@@ -842,11 +901,58 @@ function shareList(){
   }
 }
 
-function showUnitHistory(unit){
+function unitDirectory(records,profiles,intervals){
+  const map=new Map();
+  const key=(type,unit)=>type+'_'+String(unit).trim().toLowerCase();
+  for(const row of records){
+    if(!['T','R'].includes(row.type)||!String(row.unit||'').trim())continue;
+    const k=key(row.type,row.unit),item=map.get(k)||{type:row.type,unit:String(row.unit).trim(),last:null,profile:null};
+    if(!item.last||String(row.date)>String(item.last.date)||(row.date===item.last.date&&Number(row.createdAt||0)>Number(item.last.createdAt||0)))item.last=row;
+    map.set(k,item);
+  }
+  for(const [raw,profile] of Object.entries(profiles||{})){
+    const type=raw.slice(0,1),unit=raw.slice(2);
+    if(raw[1]!=='_'||!['T','R'].includes(type)||!unit)continue;
+    const k=key(type,unit),item=map.get(k)||{type,unit,last:null,profile:null};
+    if(!item.profile||Number(profile?.updatedAt||0)>Number(item.profile?.updatedAt||0))item.profile=profile;
+    map.set(k,item);
+  }
+  const numeric=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v))&&Number(v)>=0?Number(v):null;
+  return [...map.values()].map(item=>{
+    const measure=item.type==='R'?'hr':'mi',last=numeric(item.last?.value),current=numeric(item.profile?.currentValue),interval=numeric(intervals?.[item.type]);
+    const compatible=item.last?.unitOfValue===measure;
+    const next=compatible&&last!==null&&interval>0?last+interval:null;
+    const status=next===null||current===null||current<last?'unknown':current>=next?'over':current>=last+interval*.85?'warn':'ok';
+    return {...item,lastReading:last,current,next,status,measure};
+  }).sort((a,b)=>a.unit.localeCompare(b.unit,undefined,{numeric:true})||a.type.localeCompare(b.type));
+}
+function setUnitStatus(status){unitStatusFilter=status;renderUnitsPage();}
+function resetUnitFilters(){
+  document.getElementById('units-query').value='';document.getElementById('units-type').value='all';syncWorkspaceSelect(document.getElementById('units-type'));setUnitStatus('all');
+}
+function renderUnitsPage(){
+  const box=document.getElementById('units-results');if(!box)return;
+  const q=(document.getElementById('units-query')?.value||'').trim().toLowerCase(),type=document.getElementById('units-type')?.value||'all';
+  document.querySelectorAll('[data-unit-status]').forEach(btn=>{const active=btn.dataset.unitStatus===unitStatusFilter;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));});
+  const rows=unitDirectory(entries,unitProfiles,serviceIntervals).filter(u=>(type==='all'||u.type===type)&&u.unit.toLowerCase().includes(q)&&(unitStatusFilter==='all'||u.status===unitStatusFilter));
+  setCount('units-total',rows.length);for(const status of ['over','warn','unknown'])setCount('units-'+status,rows.filter(u=>u.status===status).length);
+  if(!rows.length){box.innerHTML='<div class="table-empty"><span class="ph ph-truck"></span><p>No matching units.</p></div>';return;}
+  const label={ok:'Within interval',warn:'Due soon',over:'Overdue',unknown:'Unknown'};
+  const value=(n,measure)=>n===null?'—':n.toLocaleString('en-US')+' '+unitSuffix(measure);
+  const state=u=>`<span class="unit-service-state status-${u.status}"><span></span>${label[u.status]}</span>`;
+  const history=u=>`<button type="button" class="unit-history-link table-unit-link" data-unit="${escapeHtml(u.unit)}" data-equipment="${u.type}" onclick="showUnitHistory(this.dataset.unit,this.dataset.equipment)">#${escapeHtml(u.unit)}</button>`;
+  if(isDesktop()){
+    box.innerHTML=`<div class="table-wrap"><table class="data units-data"><thead><tr><th>Unit</th><th>Type</th><th>Last service</th><th>Last reading</th><th>Current reading</th><th>Next service at</th><th>Status</th></tr></thead><tbody>${rows.map(u=>`<tr><td>${history(u)}</td><td><span class="type-tag"><span class="ph ph-${typeIcon(u.type)}"></span>${typeLabel(u.type)}</span></td><td class="dim">${escapeHtml(u.last?.date||'—')}</td><td>${value(u.lastReading,u.last?.unitOfValue||u.measure)}</td><td>${value(u.current,u.measure)}</td><td>${value(u.next,u.measure)}</td><td>${state(u)}</td></tr>`).join('')}</tbody></table></div>`;
+  }else{
+    box.innerHTML=rows.map(u=>`<div class="card mobile-unit-row"><div class="unit-row-top">${history(u)}${state(u)}</div><div>${typeLabel(u.type)} · ${escapeHtml(u.last?.date||'No service recorded')}</div><div>Last ${value(u.lastReading,u.last?.unitOfValue||u.measure)} · Current ${value(u.current,u.measure)}</div><div>Next ${value(u.next,u.measure)}</div></div>`).join('');
+  }
+}
+
+function showUnitHistory(unit,type){
   const overlay=document.getElementById('unit-history-overlay'), list=document.getElementById('unit-history-list');
   if(!overlay || !list) return;
   const clean=String(unit||'').trim();
-  const rows=entries.filter(e=>String(e.unit||'').trim().toLowerCase()===clean.toLowerCase())
+  const rows=entries.filter(e=>String(e.unit||'').trim().toLowerCase()===clean.toLowerCase()&&(!type||e.type===type))
     .sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
   document.getElementById('unit-history-title').textContent = clean ? '#'+clean : 'Unit history';
   document.getElementById('unit-history-summary').textContent = `${rows.length} oil change${rows.length===1?'':'s'} recorded`;

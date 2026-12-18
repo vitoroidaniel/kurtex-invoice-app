@@ -172,7 +172,7 @@ function getUniqueUnits(){
   entries.forEach(e=>{ const k = unitKey(e.type, e.unit); if(!map[k]) map[k] = { type:e.type, unit:e.unit }; });
   return Object.values(map);
 }
-function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c])); }
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>'&'+({'&':'amp;','<':'lt;','>':'gt;','"':'quot;',"'":'#39;'}[c]));}
 
 // ── Status / next oil change ──────────────────────────────────────────────
 function computeStatus(type, unit){

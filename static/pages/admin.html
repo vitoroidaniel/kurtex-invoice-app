@@ -176,6 +176,7 @@
           <button class="sn-item active" data-spanel="intervals" onclick="showSettingsPanel('intervals')"><i class="ph ph-gauge"></i> Intervals</button>
           <button class="sn-item" data-spanel="notifications" onclick="showSettingsPanel('notifications')"><i class="ph ph-bell"></i> Notifications</button>
           <button class="sn-item" data-spanel="appearance" onclick="showSettingsPanel('appearance')"><i class="ph ph-palette"></i> Appearance</button>
+          <button class="sn-item" data-spanel="backups" onclick="showSettingsPanel('backups')"><i class="ph ph-hard-drive"></i> Backups</button>
           <button class="sn-item" data-spanel="account" onclick="showSettingsPanel('account')"><i class="ph ph-user"></i> Account</button>
         </div>
         <div>
@@ -207,6 +208,13 @@
                 <div class="theme-opt active" data-theme-choice="light" onclick="setTheme('light')"><i class="ph ph-sun"></i><b>Light</b></div>
                 <div class="theme-opt" data-theme-choice="dark" onclick="setTheme('dark')"><i class="ph ph-moon"></i><b>Dark</b></div>
               </div>
+            </div>
+          </div>
+          <div class="settings-panel" id="spanel-backups">
+            <div class="settings-card"><h3>Backups</h3><p id="backup-status" class="sc-sub">Loading…</p>
+              <div class="modal-actions" style="justify-content:flex-start;flex-wrap:wrap"><button type="button" class="btn btn-primary" id="backup-create">Create backup</button><button type="button" class="btn" id="backup-upload">Copy latest to bucket</button><button type="button" class="btn" id="backup-refresh">Refresh</button></div>
+              <p id="backup-feedback" role="status"></p>
+              <div class="table-wrap" style="overflow:auto"><table class="data" style="width:100%;text-align:left"><thead><tr><th>Snapshot</th><th>Size</th><th>Actions</th></tr></thead><tbody id="backup-rows"></tbody></table></div>
             </div>
           </div>
           <div class="settings-panel" id="spanel-account">
@@ -354,8 +362,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/admin.js?v=28"></script>
-<script src="/js/account-security.js?v=28"></script></body>
+<script src="js/admin.js?v=36"></script>
+<script src="/js/account-security.js?v=28"></script><script src="/js/backup-management.js?v=36"></script></body>
 </html>
 
 

@@ -214,3 +214,17 @@ table.data .row-del .ph,table.data .row-del i,table.data .row-del svg{font-size:
 
 /* Neutral keyboard focus across controls. Mouse clicks do not show an extra ring. */
 :where(button,a,[role=button],[role=option],input[type=checkbox],input[type=radio]):focus-visible{outline:2px solid var(--focus-border);outline-offset:2px;}
+.account-security{min-width:0;}
+.account-security p{color:var(--dim);font:400 13px/1.5 var(--fb);}
+.account-security details{border-bottom:1px solid var(--border);padding:12px 0;}
+.account-security summary{cursor:pointer;font:500 13px var(--fb);color:var(--white);}
+.account-security form{display:grid;gap:10px;padding:12px 0;}
+.account-security label{display:grid;gap:6px;color:var(--dim);font:500 12px var(--fb);}
+.account-security .security-action{width:auto;min-width:0;background:var(--surface);border:1px solid var(--border-2);color:var(--white);font:500 12px var(--fb);padding:9px 12px;}
+.account-security h3{font:600 14px var(--fb);margin:16px 0 8px;}
+.agent-session{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);font:400 12px/1.5 var(--fb);overflow-wrap:anywhere;}
+.agent-session span{min-width:0;}
+.account-security pre,.account-security code{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--white);}
+.account-security img{max-width:100%;}
+
+.pending-review{border:0;background:transparent;color:var(--amber);cursor:pointer;font:600 12px var(--fb);padding:5px 8px;}

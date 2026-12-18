@@ -659,3 +659,15 @@ html[data-theme="dark"] .activity-table-action.action-deleted .ph{color:#ff8a9c;
 @media(max-width:940px){#screen-settings .settings-layout{grid-template-columns:1fr;gap:26px;}.settings-pane{max-width:620px;}}
 
 html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
+#screen-units.active{display:block;overflow:visible;}
+#screen-units .records-toolbar{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--border);}
+#units-results .table-wrap{box-shadow:none;overflow-x:auto;}
+#units-results .units-data{min-width:740px;font-size:13px;}
+#units-results th{font:500 12px var(--fb);text-transform:none;letter-spacing:0;}
+#units-results td{padding:12px 14px;white-space:nowrap;}
+.unit-service-state{display:inline-flex;align-items:center;gap:6px;font:500 12px var(--fb);}
+.unit-service-state>span{width:7px;height:7px;border-radius:50%;background:var(--faint);}
+.unit-service-state.status-ok>span{background:var(--green);}
+.unit-service-state.status-warn>span{background:var(--amber);}
+.unit-service-state.status-over>span{background:var(--red);}
+.activity-more{display:block;margin:16px auto;background:var(--surface);border:1px solid var(--border);color:var(--white);}

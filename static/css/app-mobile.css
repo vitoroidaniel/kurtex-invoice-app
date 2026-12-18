@@ -320,3 +320,14 @@ button.unit-history-link{border:0;background:none;padding:0;color:inherit;font:i
 .record-scope-mobile{display:flex;gap:6px;margin:8px 0;}
 .record-scope-mobile .filter-pill{flex:1;font:600 12px var(--fb);cursor:pointer;}
 #screen-list .search-panel .search-quick{margin-top:6px;}
+.units-mobile-filters{display:grid;gap:8px;}
+.units-mobile-filters select{width:100%;min-height:40px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);color:var(--white);padding:8px;}
+.mobile-unit-row{display:grid;gap:7px;color:var(--dim);font-size:13px;}
+.unit-row-top{display:flex;align-items:center;justify-content:space-between;}
+.unit-service-state{display:inline-flex;gap:5px;align-items:center;}
+.unit-service-state>span{width:7px;height:7px;border-radius:50%;background:var(--faint);}
+.unit-service-state.status-ok>span{background:var(--green);}
+.unit-service-state.status-warn>span{background:var(--amber);}
+.unit-service-state.status-over>span{background:var(--red);}
+
+.bottomnav-inner>.navbtn,.bottomnav-inner>.navslot{flex:1 1 0;min-width:0;}

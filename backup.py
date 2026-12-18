@@ -21,6 +21,7 @@ Env vars:
 """
 
 import json
+import business_store
 import contextlib
 import fcntl
 import hashlib
@@ -49,6 +50,27 @@ MAX_BACKUPS = int(os.getenv("MAX_BACKUPS", "30"))
 BACKUP_INTERVAL_SECONDS = int(os.getenv("BACKUP_INTERVAL_SECONDS", "3600"))
 AUTO_BACKUP = os.getenv("AUTO_BACKUP", "1").lower() not in ("0", "false", "no", "off")
 
+def verify_backup(name):
+    if os.path.basename(name)!=name:
+        return None
+    try:
+        with zipfile.ZipFile(BACKUP_DIR/name) as zf:
+            if zf.testzip() or "manifest.json" not in zf.namelist():
+                return None
+            manifest=json.loads(zf.read("manifest.json"))
+            files=manifest["files"]
+            if set(files)!=set(zf.namelist())-{"manifest.json"} or not set(files)<=ALL_FILES:
+                return None
+            for fname,meta in files.items():
+                data=zf.read(fname)
+                if hashlib.sha256(data).hexdigest()!=meta["sha256"] or len(data)!=meta["size"]:
+                    return None
+                if fname.endswith(".json"):
+                    json.loads(data)
+            return {"ok":True,"name":name,"files":len(files),"sqlite":business_store.DB_NAME in files}
+    except Exception:
+        return None
+
 # ── Off-volume offload (S3-compatible: AWS S3, Cloudflare R2, MinIO, …) ─────
 BACKUP_OFFLOAD_ENABLED = os.getenv("BACKUP_OFFLOAD_ENABLED", "0").lower() not in ("0", "false", "no", "off")
 BACKUP_OFFLOAD_BUCKET = os.getenv("BACKUP_OFFLOAD_BUCKET", "")
@@ -63,7 +85,7 @@ BACKUP_OFFLOAD_AUTO = os.getenv("BACKUP_OFFLOAD_AUTO", "1").lower() not in ("0",
 # Never include another project's shared account store.
 BUSINESS_FILES = {"entries.json", "activity.json", "units.json", "settings.json"}
 SECURITY_FILES = {"users_auth.json", "security_state.json", ".session-key"}
-ALL_FILES = BUSINESS_FILES | SECURITY_FILES
+ALL_FILES = BUSINESS_FILES | SECURITY_FILES | {business_store.DB_NAME}
 
 # ── Scheduler state ─────────────────────────────────────────────────────────
 _scheduler_thread = None
@@ -112,14 +134,19 @@ def create_backup(label=None, already_locked=False):
     try:
         manifest = {"format": 2, "created_at": datetime.now(timezone.utc).isoformat(), "files": {}}
         with snapshot_lock(already_locked):
+            sql_payloads=business_store.snapshot(OILLOG_DATA_DIR) if business_store.active(OILLOG_DATA_DIR) else {}
             with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as raw:
                 with zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as zf:
                     for fname in sorted(ALL_FILES):
-                        src = _source_dir(fname)
-                        src = src / fname
-                        if not src.exists():
-                            continue
-                        data = src.read_bytes()
+                        if fname in sql_payloads:
+                            data=sql_payloads[fname]
+                        else:
+                            if fname==business_store.DB_NAME:
+                                continue
+                            src=_source_dir(fname)/fname
+                            if not src.exists():
+                                continue
+                            data=src.read_bytes()
                         if fname.endswith(".json"):
                             json.loads(data)  # Never accept a corrupted JSON snapshot.
                         zf.writestr(fname, data)
@@ -181,19 +208,33 @@ def restore_backup(name):
                 if fname not in BUSINESS_FILES:
                     continue
                 data = zf.read(fname)
-                json.loads(data)
+                value=json.loads(data)
+                if not isinstance(value,type(business_store.DEFAULTS[fname])):
+                    if value==[] and isinstance(business_store.DEFAULTS[fname],dict):
+                        value=business_store.DEFAULTS[fname]
+                    else:
+                        raise ValueError("invalid business collection")
                 if manifest:
                     entry = manifest["files"][fname]
                     if entry["sha256"] != hashlib.sha256(data).hexdigest() or entry["size"] != len(data):
                         raise ValueError("snapshot checksum mismatch")
-                payloads[fname] = data
+                payloads[fname] = business_store.dump(value).encode("utf-8")
             if not payloads:
                 return None
         from security import private_write
-        for fname, data in payloads.items():
-            # Business JSON only; accounts, sessions and unrelated users are never restored by this API.
-            private_write(_source_dir(fname) / fname, data.decode("utf-8"))
-            restored.append(fname)
+        if "activity.json" in payloads:
+            prior=business_store.read(OILLOG_DATA_DIR,"activity.json") if business_store.active(OILLOG_DATA_DIR) else business_store.legacy_read(OILLOG_DATA_DIR,"activity.json")
+            restored_activity=json.loads(payloads["activity.json"])
+            observed={business_store.dump(row) for row in restored_activity}
+            restored_activity.extend(row for row in prior if business_store.dump(row) not in observed)
+            payloads["activity.json"]=business_store.dump(restored_activity).encode("utf-8")
+        if business_store.active(OILLOG_DATA_DIR):
+            business_store.write_all(OILLOG_DATA_DIR,{fname:json.loads(data) for fname,data in payloads.items()})
+            restored=list(payloads)
+        else:
+            for fname,data in payloads.items():
+                private_write(_source_dir(fname)/fname,data.decode("utf-8"))
+                restored.append(fname)
         logger.info("Restored %s business files from %s", len(restored), safe_name)
         return restored
     except Exception as e:

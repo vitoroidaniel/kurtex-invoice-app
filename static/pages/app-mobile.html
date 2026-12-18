@@ -13,8 +13,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=35">
-<link rel="stylesheet" href="css/app-mobile.css?v=35">
+<link rel="stylesheet" href="css/app-base.css?v=36">
+<link rel="stylesheet" href="css/app-mobile.css?v=36">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -150,6 +150,7 @@
     <div id="search-results"></div>
   </div>
 
+  <div class="screen" id="screen-units"><div class="topbar"><div class="brand brand-short">UNITS</div></div><div class="card units-mobile-filters"><input id="units-query" aria-label="Search units" placeholder="Search unit number" type="text" oninput="renderUnitsPage()"><select id="units-type" aria-label="Equipment type" onchange="renderUnitsPage()"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select><select id="units-status-mobile" aria-label="Service status" onchange="setUnitStatus(this.value)"><option value="all">All statuses</option><option value="ok">Within interval</option><option value="warn">Due soon</option><option value="over">Overdue</option><option value="unknown">Unknown</option></select></div><div id="units-results"></div></div>
   <!-- ─ Activity ───────────────────────────────────────── -->
   <div class="screen" id="screen-activity">
     <div class="topbar"><div><div class="brand brand-short">ACTIVITY</div><div class="topbar-sub">Workspace history</div></div></div>
@@ -187,6 +188,12 @@
       <div class="settings-row"><div class="l">Your entries</div><div class="r" id="settings-total">0</div></div>
       <div class="settings-row"><div class="l">Version</div><div class="r" data-build>16</div></div>
     </div>
+          <section class="card account-security" id="agent-security" aria-labelledby="agent-security-title">
+            <h2 id="agent-security-title">Account security</h2><p id="agent-security-status" aria-live="polite">Loading…</p>
+            <details><summary>Change password</summary><form id="agent-password-form"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label><label id="agent-password-code">Authenticator or recovery code<input name="code" autocomplete="one-time-code"></label><button type="submit" class="btn security-action">Change password</button></form></details>
+            <details id="agent-mfa-details"><summary>Two-factor authentication</summary><form id="agent-mfa-start"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button type="submit" class="btn security-action">Set up 2FA</button></form><form id="agent-mfa-confirm" class="hidden"><p>Scan the QR code or enter this setup key in an authenticator app.</p><img id="agent-mfa-qr" width="160" height="160" alt="Authenticator QR code"><code id="agent-mfa-seed"></code><label>Six-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button type="submit" class="btn security-action">Enable 2FA</button></form><div id="agent-recovery" class="hidden"><p>Save these one-time recovery codes securely. They won't be shown again.</p><pre id="agent-recovery-codes"></pre></div></details>
+            <h3>Active sessions</h3><div id="agent-sessions"></div><p id="agent-security-feedback" role="status"></p>
+          </section>
     <p class="muted small">Data is shared with the whole team — any entry added here appears in the admin panel.</p>
     <button class="btn" style="border-color:var(--red);color:var(--red);background:transparent;" onclick="logout()"><span class="ph ph-sign-out"></span>Logout</button>
   </div>
@@ -199,6 +206,7 @@
         <button class="navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle navbtn-ico"></span><span class="navbtn-lbl">ADD</span></button>
       </div>
       <button class="navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list navbtn-ico"></span><span class="navbtn-lbl">RECORDS</span></button>
+      <button class="navbtn" data-screen="units" onclick="showScreen('units')"><span class="ph ph-truck navbtn-ico"></span><span class="navbtn-lbl">UNITS</span></button>
       <button class="navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise navbtn-ico"></span><span class="navbtn-lbl">ACTIVITY</span></button>
       <div class="navslot">
         <button type="button" class="mobile-quick-action hidden" id="mobile-share-action" onclick="shareList()"><span class="ph ph-share-network"></span><span>Share</span></button>
@@ -209,7 +217,8 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="js/app.js?v=35"></script>
+<script src="js/app.js?v=36"></script>
+<script src="js/main-security.js?v=36"></script>
 </body>
 </html>
 

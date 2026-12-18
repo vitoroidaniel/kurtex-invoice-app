@@ -146,6 +146,27 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(self.post("/auth/profile",name="Updated Agent").status_code,200)
         self.assertEqual(self.client.get("/auth/status").json["user"]["first_name"],"Updated Agent")
         self.assertEqual(self.client.get("/admin").status_code,302)
+    def test_business_validation_and_duplicate_confirmation(self):
+        self.post("/auth/password",username="agent",password="agentpass")
+        data={"id":"sample","date":"2026-01-01","unit":" 198 ","type":"T","unitOfValue":"mi","value":"123","addedBy":"spoof"}
+        r=self.post("/api/entries",**data)
+        self.assertEqual(r.status_code,201)
+        self.assertEqual(r.json["unit"],"198")
+        self.assertEqual(r.json["addedBy"],"Agent")
+        self.assertEqual(self.post("/api/entries",**data).status_code,200)
+        self.assertEqual(self.post("/api/entries",**{**data,"id":"dup"}).status_code,409)
+        self.assertEqual(self.post("/api/entries",**{**data,"id":"dup","confirmDuplicate":True}).status_code,201)
+        for attrs in [{"value":"NaN"},{"value":-1},{"value":2.5},{"type":"X"},{"date":"2099-01-01"},{"unit":""}]:
+            self.assertEqual(self.post("/api/entries",**{**data,"id":"bad",**attrs}).status_code,400)
+        r=self.client.put("/api/entries/sample",json={**data,"id":"changed","value":124})
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(r.json["id"],"sample")
+        self.assertEqual(self.client.get("/api/backups").status_code,403)
+        self.assertEqual(self.client.get("/auth/security").status_code,200)
+        # Activity beyond the former API limit is still visible.
+        server._write_json("activity.json",[{"id":str(i),"timestamp":i} for i in range(501)])
+        self.assertEqual(len(self.client.get("/api/activity").json),501)
+        server._write_json("activity.json",[])
     def test_csrf_and_bootstrap(self):
         self.assertEqual(self.client.post("/admin/auth/recovery",json={"action":"list","key":self.key},headers={"Origin":"https://evil.example"}).status_code,403)
         server._save_passwords({"agent":server._load_passwords()["agent"]})

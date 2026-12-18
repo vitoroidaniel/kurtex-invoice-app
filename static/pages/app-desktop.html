@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=35">
-<link rel="stylesheet" href="css/app-desktop.css?v=35">
+<link rel="stylesheet" href="css/app-base.css?v=36">
+<link rel="stylesheet" href="css/app-desktop.css?v=36">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -77,6 +77,7 @@
     <nav class="side-nav" aria-label="Workspace">
       <button type="button" class="side-navbtn side-create" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus"></span><span>New oil change</span></button>
       <button type="button" class="side-navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list-bullets"></span><span>Records</span></button>
+      <button type="button" class="side-navbtn" data-screen="units" onclick="showScreen('units')"><span class="ph ph-truck"></span><span>Units</span></button>
       <button type="button" class="side-navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise"></span><span>Activity</span></button>
     </nav>
     <div class="side-foot">
@@ -185,6 +186,24 @@
         <div id="search-results"></div>
       </section>
 
+      <section class="screen" id="screen-units">
+        <div class="search-panel records-toolbar units-toolbar">
+          <div class="records-toolbar-top"><div class="record-tabs" role="group" aria-label="Service status">
+            <button type="button" data-unit-status="all" class="active" aria-pressed="true" onclick="setUnitStatus('all')">All units</button>
+            <button type="button" data-unit-status="ok" aria-pressed="false" onclick="setUnitStatus('ok')">Within interval</button>
+            <button type="button" data-unit-status="warn" aria-pressed="false" onclick="setUnitStatus('warn')">Due soon</button>
+            <button type="button" data-unit-status="over" aria-pressed="false" onclick="setUnitStatus('over')">Overdue</button>
+            <button type="button" data-unit-status="unknown" aria-pressed="false" onclick="setUnitStatus('unknown')">Unknown</button>
+          </div></div>
+          <div class="record-filter-line"><div class="record-unit-search search-input"><span class="ph ph-magnifying-glass"></span><input id="units-query" type="text" aria-label="Search units" placeholder="Search unit number" oninput="renderUnitsPage()" autocomplete="off"></div>
+            <div class="record-type-select"><label class="record-visually-hidden" for="units-type">Equipment type</label><select id="units-type" class="workspace-select" onchange="renderUnitsPage()"><option value="all">All equipment</option><option value="T">Truck</option><option value="R">Reefer</option></select></div>
+            <button type="button" class="record-reset" onclick="resetUnitFilters()"><span class="ph ph-arrow-counter-clockwise"></span>Reset</button>
+          </div>
+        </div>
+        <div class="search-results-head"><div><strong>Units</strong></div><div class="search-stat-grid" aria-label="Filtered units"><div><strong id="units-total">0</strong><span>Units</span></div><div><strong id="units-over">0</strong><span>Overdue</span></div><div><strong id="units-warn">0</strong><span>Due soon</span></div><div><strong id="units-unknown">0</strong><span>Unknown</span></div></div></div>
+        <div id="units-results"></div>
+      </section>
+
       <!-- ─ Activity ─────────────────────────────────────── -->
       <section class="screen" id="screen-activity">
         <div class="search-panel records-toolbar activity-records-toolbar">
@@ -218,7 +237,7 @@
             </div>
           </div>
         </div>
-        <div class="search-results-head activity-results-head"><div><strong>Activity log</strong><span id="activity-visible" aria-live="polite">0 events</span></div><div class="search-stat-grid activity-totals" aria-label="Filtered activity totals"><div><strong id="activity-total">0</strong><span>Events</span></div><div><strong id="activity-added">0</strong><span>Added</span></div><div><strong id="activity-edited">0</strong><span>Edited</span></div><div><strong id="activity-deleted">0</strong><span>Deleted</span></div></div></div>
+        <div class="search-results-head activity-results-head"><div><strong>Activity logs</strong></div><div class="search-stat-grid activity-totals" aria-label="Filtered activity totals"><div><strong id="activity-total">0</strong><span>Events</span></div><div><strong id="activity-added">0</strong><span>Added</span></div><div><strong id="activity-edited">0</strong><span>Edited</span></div><div><strong id="activity-deleted">0</strong><span>Deleted</span></div></div></div>
         <div id="activity-list" class="activity-list"></div>
       </section>
 
@@ -237,8 +256,14 @@
             <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
             <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
             <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-            <div class="settings-line"><span>App version</span><strong data-build>35</strong></div>
+            <div class="settings-line"><span>App version</span><strong data-build>36</strong></div>
             <div class="settings-line settings-signout-row"><span>Session</span><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
+          </section>
+          <section class="settings-pane account-security" id="agent-security" aria-labelledby="agent-security-title">
+            <h2 id="agent-security-title">Account security</h2><p id="agent-security-status" aria-live="polite">Loading…</p>
+            <details><summary>Change password</summary><form id="agent-password-form"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><label>New password<input type="password" name="new_password" autocomplete="new-password" minlength="12" required></label><label id="agent-password-code">Authenticator or recovery code<input name="code" autocomplete="one-time-code"></label><button type="submit" class="btn security-action">Change password</button></form></details>
+            <details id="agent-mfa-details"><summary>Two-factor authentication</summary><form id="agent-mfa-start"><label>Current password<input type="password" name="password" autocomplete="current-password" required></label><button type="submit" class="btn security-action">Set up 2FA</button></form><form id="agent-mfa-confirm" class="hidden"><p>Scan the QR code or enter this setup key in an authenticator app.</p><img id="agent-mfa-qr" width="160" height="160" alt="Authenticator QR code"><code id="agent-mfa-seed"></code><label>Six-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label><button type="submit" class="btn security-action">Enable 2FA</button></form><div id="agent-recovery" class="hidden"><p>Save these one-time recovery codes securely. They won't be shown again.</p><pre id="agent-recovery-codes"></pre></div></details>
+            <h3>Active sessions</h3><div id="agent-sessions"></div><p id="agent-security-feedback" role="status"></p>
           </section>
         </div>
       </section>
@@ -246,7 +271,8 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=35"></script>
+<script src="js/app.js?v=36"></script>
+<script src="js/main-security.js?v=36"></script>
 </body>
 </html>
 

@@ -13,6 +13,10 @@ from functools import wraps
 from flask import Flask, jsonify, request, session, redirect, send_from_directory
 
 import security
+import business_store
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+from decimal import Decimal, InvalidOperation
 import backup  # scheduled + on-demand JSON backups
 
 logger = logging.getLogger(__name__)
@@ -53,7 +57,7 @@ DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
 # is instantly visible instead of silently serving an old layout.
 # Must match the build baked into static/js/app.js (?v=N) and the service worker
 # (oillog-vN), otherwise the client wipes its cache and reloads on every load.
-APP_BUILD = "35"
+APP_BUILD = "36"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
@@ -88,22 +92,26 @@ def _sanitize_user(u):
 # ── File-backed stores ─────────────────────────────────────────────────────
 
 def _read_json(name):
-    p = DATA_DIR / name
-    if not p.exists():
-        return []
-    try:
-        return json.loads(p.read_text(encoding="utf-8"))
-    except Exception:
-        return []
+    if business_store.active(DATA_DIR):
+        return business_store.read(DATA_DIR,name)
+    return business_store.legacy_read(DATA_DIR,name)
 
-def _write_json(name, data):
-    p = DATA_DIR / name
-    tmp = p.with_suffix(".tmp")
-    try:
-        tmp.write_text(json.dumps(data, ensure_ascii=False, default=str), encoding="utf-8")
-        tmp.replace(p)
-    except Exception as e:
-        logger.error(f"Failed to write {name}: {e}")
+def _write_json(name,data):
+    if business_store.active(DATA_DIR):
+        business_store.write_all(DATA_DIR,{name:data})
+    else:
+        security.private_write(DATA_DIR / name,json.dumps(data,ensure_ascii=False,allow_nan=False))
+
+def initialize_storage():
+    if os.getenv("OILLOG_STORAGE","json").lower()!="sqlite" and not business_store.active(DATA_DIR):
+        return
+    with backup.snapshot_lock():
+        if not business_store.active(DATA_DIR):
+            snapshot=backup.create_backup(label="before_sqlite",already_locked=True)
+            if not snapshot or (backup.BACKUP_OFFLOAD_ENABLED and not snapshot.get("offloaded_to")):
+                raise RuntimeError("Migration requires a verified backup; legacy data untouched")
+        business_store.migrate(DATA_DIR)
+    logger.warning("OILLOG SQLite storage ready; legacy business files retained")
 
 def load_entries():
     return _read_json("entries.json")
@@ -126,7 +134,7 @@ def log_activity(action, description, unit="", record_id=""):
         "user": u.get("name") or u.get("username") or "Unknown",
         "timestamp": int(time.time()*1000),
     })
-    _write_json("activity.json", rows[-2000:])
+    _write_json("activity.json", rows)
 
 def load_units():
     return _read_json("units.json")
@@ -321,20 +329,71 @@ def api_sync():
 def api_activity():
     rows = load_activity()
     rows.sort(key=lambda a: a.get("timestamp", 0), reverse=True)
-    return jsonify(rows[:500])
+    return jsonify(rows)
+
+def validated_entry(data, existing=None):
+    if not isinstance(data,dict):
+        return None,"invalid_record"
+    try:
+        unit=str(data.get("unit","")).strip()
+        kind=data.get("type")
+        measure=data.get("unitOfValue")
+        if kind not in ("T","R") or measure not in ("mi","hr"):
+            return None,"invalid_equipment"
+        if not unit or len(unit)>64 or any(ord(c)<32 for c in unit):
+            return None,"invalid_unit"
+        raw_date=data.get("date")
+        day=date.fromisoformat(raw_date)
+        if day.isoformat()!=raw_date or day>datetime.now(ZoneInfo("America/Chicago")).date():
+            return None,"invalid_date"
+        reading=Decimal(str(data.get("value")))
+        if not reading.is_finite() or reading<0 or reading>Decimal("1000000000") or reading!=reading.to_integral_value():
+            return None,"invalid_reading"
+        if existing is None and (not isinstance(data.get("id"),str) or not 1<=len(data["id"])<=128):
+            return None,"invalid_record"
+        result=dict(existing or data)
+        result.update(unit=unit,type=kind,unitOfValue=measure,date=day.isoformat(),value=str(int(reading)))
+        if existing is None:
+            result["addedBy"]=session.get("user",{}).get("first_name") or session.get("user",{}).get("username") or "Unknown"
+            result["createdAt"]=int(time.time()*1000)
+        else:
+            result["editedAt"]=int(time.time()*1000)
+        result.pop("confirmDuplicate",None)
+        return result,None
+    except (ValueError,TypeError,InvalidOperation,OverflowError):
+        return None,"invalid_record"
+
+def duplicate_record(entries,data,exclude=None):
+    for row in entries:
+        if not isinstance(row,dict) or str(row.get("id"))==str(exclude):
+            continue
+        try:
+            if (str(row.get("unit","")).strip().casefold()==data["unit"].casefold()
+                and row.get("type")==data["type"] and row.get("date")==data["date"]
+                and row.get("unitOfValue")==data["unitOfValue"] and Decimal(str(row.get("value")))==Decimal(data["value"])):
+                return True
+        except (InvalidOperation,ValueError,TypeError):
+            pass
+    return False
 
 @app.route("/api/entries", methods=["POST"])
 @login_required
 def api_create_entry():
     data = request.json or {}
-    if not data.get("id") or not data.get("unit"):
-        return jsonify({"error": "missing_fields"}), 400
+    if not isinstance(data,dict) or not isinstance(data.get("id"),str) or not 1<=len(data["id"])<=128:
+        return jsonify({"error":"invalid_record"}),400
     entries = load_entries()
     # Offline-first clients may retry the same record. Treat the id as an
     # idempotency key so reconnecting never creates duplicates.
     for existing in entries:
         if str(existing.get("id")) == str(data.get("id")):
             return jsonify(existing), 200
+    validated,error=validated_entry(data)
+    if error:
+        return jsonify(error=error),400
+    if duplicate_record(entries,validated) and data.get("confirmDuplicate") is not True:
+        return jsonify(error="duplicate_record"),409
+    data=validated
     entries.append(data)
     save_entries(entries)
     log_activity("added", f"Added {data.get('type','').replace('T','Truck').replace('R','Reefer')} unit #{data.get('unit','')}", data.get('unit',''), data.get('id',''))
@@ -346,7 +405,13 @@ def api_update_entry(entry_id):
     data = request.json or {}
     entries = load_entries()
     for i, e in enumerate(entries):
-        if e.get("id") == entry_id:
+        if str(e.get("id")) == entry_id:
+            validated,error=validated_entry(data,e)
+            if error:
+                return jsonify(error=error),400
+            if duplicate_record(entries,validated,entry_id) and data.get("confirmDuplicate") is not True:
+                return jsonify(error="duplicate_record"),409
+            data=validated
             entries[i] = data
             save_entries(entries)
             changes=[]
@@ -383,7 +448,15 @@ def api_delete_all_entries():
 @login_required
 def api_save_unit(unit_key):
     data = request.json or {}
-    val = data.get("currentValue")
+    try:
+        val=Decimal(str(data.get("currentValue")))
+        if not val.is_finite() or val<0 or val>Decimal("1000000000") or val!=val.to_integral_value():
+            raise ValueError()
+        if not unit_key.startswith(("T_","R_")) or len(unit_key)>66:
+            raise ValueError()
+        val=int(val)
+    except (ValueError,TypeError,InvalidOperation):
+        return jsonify(error="invalid_reading"),400
     units = load_units()
     units[unit_key] = {
         "currentValue": val,
@@ -394,16 +467,20 @@ def api_save_unit(unit_key):
     return jsonify(units[unit_key])
 
 @app.route("/api/settings", methods=["PUT"])
-@login_required
+@admin_required
 def api_update_settings():
     data = request.json or {}
-    safe = {}
-    if "T" in data:
-        safe["T"] = int(data["T"])
-    if "R" in data:
-        safe["R"] = int(data["R"])
-    if safe:
-        save_settings(safe)
+    safe=load_settings()
+    try:
+        for kind in ("T","R"):
+            if kind in data:
+                value=Decimal(str(data[kind]))
+                if not value.is_finite() or not 0<value<=1000000000 or value!=value.to_integral_value():
+                    raise ValueError()
+                safe[kind]=int(value)
+    except (ValueError,TypeError,InvalidOperation):
+        return jsonify(error="invalid_interval"),400
+    save_settings(safe)
     return jsonify(safe)
 
 
@@ -425,8 +502,15 @@ def api_create_backup():
 @admin_required
 def api_list_backups():
     """List all stored backups (newest first)."""
-    return jsonify({"backups": backup.list_backups(), "count": len(backup.list_backups())})
+    backups=backup.list_backups()
+    return jsonify({"backups":backups,"count":len(backups),"storage":"sqlite" if business_store.active(DATA_DIR) else "json","automatic":backup.AUTO_BACKUP,"encrypted_offload":backup.BACKUP_OFFLOAD_ENABLED})
 
+
+@app.route("/api/backup/verify/<path:name>", methods=["GET"])
+@admin_required
+def api_verify_backup(name):
+    result=backup.verify_backup(name)
+    return (jsonify(result),200) if result else (jsonify(error="verification_failed"),400)
 
 @app.route("/api/backup/offload", methods=["POST"])
 @admin_required
@@ -442,6 +526,13 @@ def api_offload_backup():
 @admin_required
 def api_restore_backup(name):
     """Restore data files from a named backup snapshot (destructive)."""
+    if (request.get_json(silent=True) or {}).get("confirm") != name:
+        return jsonify(error="confirmation_required"),400
+    if not backup.verify_backup(name):
+        return jsonify(error="verification_failed"),400
+    pre_restore=backup.create_backup(label="before_restore",already_locked=True)
+    if not pre_restore or (backup.BACKUP_OFFLOAD_ENABLED and not pre_restore.get("offloaded_to")):
+        return jsonify(error="backup_failed"),500
     restored = backup.restore_backup(name)
     if restored is None:
         return jsonify({"error": "backup_not_found"}), 404
@@ -508,6 +599,7 @@ def health():
         "build": APP_BUILD,
         "time": time.time(),
         "data_dir": str(DATA_DIR),
+        "storage": "sqlite" if business_store.active(DATA_DIR) else "json",
     })
 
 
@@ -528,9 +620,13 @@ def retired_admin_login():
 
 # ── Main ──────────────────────────────────────────────────────────────────
 
+if __name__ != "__main__" and (os.getenv("OILLOG_STORAGE","json").lower()=="sqlite" or business_store.active(DATA_DIR)):
+    initialize_storage()
+
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8080))
     debug = os.getenv("FLASK_DEBUG", "").lower() in ("1", "true", "yes", "on")
+    initialize_storage()
     backup.start_scheduler()
     app.run(host="0.0.0.0", port=port, debug=debug)
 
