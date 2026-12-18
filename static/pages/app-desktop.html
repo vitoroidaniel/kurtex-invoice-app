@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=26">
-<link rel="stylesheet" href="css/app-desktop.css?v=26">
+<link rel="stylesheet" href="css/app-base.css?v=27">
+<link rel="stylesheet" href="css/app-desktop.css?v=27">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -35,21 +35,28 @@
 </div>
 
 <div class="edit-record-overlay hidden" id="edit-record-overlay" onclick="closeEditModal(event)">
-  <div class="edit-record-modal" onclick="event.stopPropagation()">
+  <div class="edit-record-modal" role="dialog" aria-modal="true" aria-labelledby="edit-record-title" onclick="event.stopPropagation()">
     <div class="edit-record-head">
-      <div><div class="edit-record-kicker">EDIT RECORD</div><h2>Edit oil change</h2><p>Change only the fields you need.</p></div>
-      <button type="button" class="edit-record-close" onclick="closeEditModal()"><span class="ph ph-x"></span></button>
+      <h2 id="edit-record-title">Edit record</h2>
+      <button type="button" class="edit-record-close" aria-label="Close editor" onclick="closeEditModal()"><span class="ph ph-x"></span></button>
     </div>
     <form id="edit-record-form" onsubmit="saveEditModal(event)">
       <div class="edit-record-fields">
-        <div class="field"><label class="field-label" for="edit-date"><span class="ph ph-calendar-blank"></span>Date</label><input type="date" id="edit-date" required></div>
-        <div class="field edit-type-field"><label class="field-label"><span class="ph ph-grid-four"></span>Type</label><div class="edit-type-row"><button type="button" class="edit-type-chip active" data-edit-type="T" onclick="setEditType('T')"><span class="ph ph-truck"></span>Truck</button><button type="button" class="edit-type-chip" data-edit-type="R" onclick="setEditType('R')"><span class="ph ph-wind"></span>Reefer</button></div><input type="hidden" id="edit-type" value="T"></div>
+        <div class="field"><label class="field-label" for="edit-date-trigger">Service date</label><input type="hidden" id="edit-date"><button type="button" class="workspace-date" id="edit-date-trigger" data-calendar-target="edit-date" data-placeholder="Select date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Select date</span><span class="ph ph-caret-down"></span></button></div>
+        <div class="field edit-type-field"><label class="field-label"><span class="ph ph-grid-four"></span>Type</label><div class="edit-type-row workspace-segments" role="group" aria-label="Equipment type"><button type="button" class="edit-type-chip active" data-edit-type="T" aria-pressed="true" onclick="setEditType('T')"><span class="ph ph-truck"></span>Truck</button><button type="button" class="edit-type-chip" data-edit-type="R" aria-pressed="false" onclick="setEditType('R')"><span class="ph ph-wind"></span>Reefer</button></div><input type="hidden" id="edit-type" value="T"></div>
         <div class="field"><label class="field-label" for="edit-unit"><span class="ph ph-hash"></span>Unit number</label><input type="text" id="edit-unit" required autocomplete="off"></div>
         <div class="field"><label class="field-label" for="edit-value"><span class="ph ph-pulse"></span>Mileage / Engine hours</label><input type="number" id="edit-value" inputmode="numeric" min="0" step="1" required></div>
       </div>
-      <div class="edit-record-actions"><button type="button" class="btn edit-modal-cancel" onclick="closeEditModal()">Cancel</button><button type="submit" class="btn btn-primary"><span class="ph ph-floppy-disk"></span>Save changes</button></div>
+      <div class="edit-record-actions"><button type="button" class="btn edit-modal-cancel" onclick="closeEditModal()">Cancel</button><button type="submit" class="btn btn-primary">Save changes</button></div>
     </form>
   </div>
+</div>
+
+<div class="workspace-calendar hidden" id="desktop-date-popover" role="dialog" aria-label="Choose date">
+  <div class="workspace-calendar-head"><button type="button" aria-label="Previous month" onclick="workspaceCalendarMonth(-1)"><span class="ph ph-caret-left"></span></button><strong id="workspace-calendar-month" aria-live="polite"></strong><button type="button" aria-label="Next month" onclick="workspaceCalendarMonth(1)"><span class="ph ph-caret-right"></span></button></div>
+  <div class="workspace-calendar-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+  <div class="workspace-calendar-days" id="workspace-calendar-days"></div>
+  <div class="workspace-calendar-foot"><button type="button" id="workspace-calendar-clear" onclick="chooseWorkspaceDate('')">Clear date</button><button type="button" id="workspace-calendar-today" onclick="chooseWorkspaceDate(chicagoTodayISO())">Today</button></div>
 </div>
 
 <div class="unit-history-overlay hidden" id="unit-history-overlay" onclick="closeUnitHistory(event)">
@@ -201,22 +208,16 @@
 
       <!-- ─ Search / Unit history ───────────────────────── -->
       <section class="screen" id="screen-search">
-        <div class="search-stat-grid">
-          <div class="stat-card"><div class="stat-top"><span class="stat-lbl">Matching records</span><span class="ph ph-list-checks stat-ico"></span></div><div class="stat-num" id="search-count">0</div></div>
-          <div class="stat-card"><div class="stat-top"><span class="stat-lbl">Unique units</span><span class="ph ph-hash stat-ico"></span></div><div class="stat-num" id="search-units">0</div></div>
-          <div class="stat-card"><div class="stat-top"><span class="stat-lbl">Trucks</span><span class="ph ph-truck stat-ico"></span></div><div class="stat-num" id="search-trucks">0</div></div>
-          <div class="stat-card"><div class="stat-top"><span class="stat-lbl">Reefers</span><span class="ph ph-wind stat-ico"></span></div><div class="stat-num" id="search-reefers">0</div></div>
-        </div>
-        <div class="search-panel card">
+        <div class="search-panel">
           <div class="search-fields">
-            <div class="field search-key-field"><label class="field-label" for="search-unit"><span class="ph ph-magnifying-glass"></span>Search unit</label><input type="text" id="search-unit" placeholder="Unit number" autocomplete="off"></div>
-            <div class="field"><label class="field-label" for="search-from"><span class="ph ph-calendar-blank"></span>From</label><input type="date" id="search-from"></div>
-            <div class="field"><label class="field-label" for="search-to"><span class="ph ph-calendar-blank"></span>To</label><input type="date" id="search-to"></div>
-            <div class="field"><label class="field-label"><span class="ph ph-grid-four"></span>Type</label><div class="chip-row"><div class="chip active" data-search-type="all" onclick="setSearchType('all')">All</div><div class="chip" data-search-type="T" onclick="setSearchType('T')">Truck</div><div class="chip" data-search-type="R" onclick="setSearchType('R')">Reefer</div></div></div>
+            <div class="field search-key-field"><label class="field-label" for="search-unit">Unit search</label><div class="search-input"><span class="ph ph-magnifying-glass"></span><input type="text" id="search-unit" placeholder="Search by unit number" autocomplete="off" oninput="renderSearch()"></div></div>
+            <div class="field"><label class="field-label" for="search-from-trigger">From</label><input type="hidden" id="search-from"><button type="button" class="workspace-date" id="search-from-trigger" data-calendar-target="search-from" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
+            <div class="field"><label class="field-label" for="search-to-trigger">To</label><input type="hidden" id="search-to"><button type="button" class="workspace-date" id="search-to-trigger" data-calendar-target="search-to" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
+            <div class="field search-type-field"><span class="field-label">Equipment type</span><div class="workspace-segments" role="group" aria-label="Equipment type"><button type="button" class="active" data-search-type="all" aria-pressed="true" onclick="setSearchType('all')">All</button><button type="button" data-search-type="T" aria-pressed="false" onclick="setSearchType('T')"><span class="ph ph-truck"></span>Truck</button><button type="button" data-search-type="R" aria-pressed="false" onclick="setSearchType('R')"><span class="ph ph-wind"></span>Reefer</button></div></div>
           </div>
-          <div class="search-quick"><span>Quick:</span><button type="button" onclick="setSearchRange('today')">Today</button><button type="button" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" onclick="setSearchRange('week')">This week</button><button type="button" onclick="setSearchRange('month')">This month</button><button type="button" onclick="clearSearch()">Clear</button></div>
+          <div class="search-quick"><div class="search-presets"><button type="button" data-search-range="today" onclick="setSearchRange('today')">Today</button><button type="button" data-search-range="yesterday" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" data-search-range="week" onclick="setSearchRange('week')">This week</button><button type="button" data-search-range="month" onclick="setSearchRange('month')">This month</button></div><button type="button" class="search-reset" onclick="clearSearch()"><span class="ph ph-arrow-counter-clockwise"></span>Reset filters</button></div>
         </div>
-        <div class="search-results-head"><div><strong id="search-results-title">Search results</strong><span id="search-results-sub">Click a unit to open its history.</span></div><button class="btn" onclick="exportSearchXLSX()"><span class="ph ph-download-simple"></span>Download</button></div>
+        <div class="search-results-head"><div><strong id="search-results-title">Search results</strong></div><div class="search-stat-grid" aria-label="Result totals"><div><strong id="search-count" aria-live="polite">0</strong><span>Records</span></div><div><strong id="search-units">0</strong><span>Units</span></div><div><strong id="search-trucks">0</strong><span>Trucks</span></div><div><strong id="search-reefers">0</strong><span>Reefers</span></div></div></div>
         <div id="search-results"></div>
       </section>
 
@@ -268,7 +269,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=26"></script>
+<script src="js/app.js?v=27"></script>
 </body>
 </html>
 

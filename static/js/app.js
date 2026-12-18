@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '26';
+const APP_BUILD = '27';
 
 let user = null;
 let entries = [];
@@ -304,6 +304,7 @@ const SCREEN_META = {
 };
 
 function showScreen(name){
+  closeWorkspaceCalendar(false);
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
@@ -348,7 +349,9 @@ function editEntry(id){
   editingEntryId=e.id;
   const overlay=document.getElementById('edit-record-overlay');
   if(!overlay) return;
+  editReturnFocus=isDesktop()?document.activeElement:null;
   document.getElementById('edit-date').value=e.date||'';
+  updateWorkspaceDateLabels();
   setEditType(e.type||'T');
   document.getElementById('edit-unit').value=e.unit||'';
   document.getElementById('edit-value').value=e.value ?? '';
@@ -360,14 +363,17 @@ function setEditType(type){
   const value=type==='R'?'R':'T';
   const input=document.getElementById('edit-type');
   if(input) input.value=value;
-  document.querySelectorAll('.edit-type-chip').forEach(btn=>btn.classList.toggle('active',btn.dataset.editType===value));
+  document.querySelectorAll('.edit-type-chip').forEach(btn=>{const active=btn.dataset.editType===value;btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));});
 }
 
 function closeEditModal(event){
   if(event && event.target!==event.currentTarget) return;
   const overlay=document.getElementById('edit-record-overlay');
+  closeWorkspaceCalendar(false);
   if(overlay) overlay.classList.add('hidden');
   editingEntryId=null;
+  if(editReturnFocus?.isConnected)editReturnFocus.focus({preventScroll:true});
+  editReturnFocus=null;
 }
 
 async function saveEditModal(event){
@@ -547,7 +553,7 @@ function renderTable(container, filtered){
               <td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td>
               <td class="dim">${escapeHtml(e.addedBy)}</td>
               <td class="dim">${formatAddedAt(e.createdAt)}</td>
-              <td class="actions"><button class="row-edit" title="Edit" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button><button class="row-del" title="Delete" onclick="deleteEntry('${e.id}')"><span class="ph ph-trash"></span></button></td>
+              <td class="actions"><button class="row-edit" title="Edit record" aria-label="Edit record" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button><button class="row-del" title="Delete" onclick="deleteEntry('${e.id}')"><span class="ph ph-trash"></span></button></td>
             </tr>
           `).join('')}
         </tbody>
@@ -591,7 +597,7 @@ async function deleteEntry(id){
 
 function setSearchType(type){
   searchType=type;
-  document.querySelectorAll('[data-search-type]').forEach(el=>el.classList.toggle('active',el.dataset.searchType===type));
+  document.querySelectorAll('[data-search-type]').forEach(el=>{const active=el.dataset.searchType===type;el.classList.toggle('active',active);if(el.tagName==='BUTTON')el.setAttribute('aria-pressed',String(active));});
   renderSearch();
 }
 function chicagoCalendarDate(){
@@ -600,12 +606,16 @@ function chicagoCalendarDate(){
   return new Date(Date.UTC(Number(o.year),Number(o.month)-1,Number(o.day)));
 }
 function utcISODate(d){ return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`; }
-function setSearchRange(kind){
+function searchRange(kind){
   const base=chicagoCalendarDate(); const today=utcISODate(base);
   let from=today,to=today;
   if(kind==='yesterday'){ const d=new Date(base); d.setUTCDate(d.getUTCDate()-1); from=to=utcISODate(d); }
   if(kind==='week'){ const d=new Date(base); const day=(d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day); from=utcISODate(d); }
   if(kind==='month'){ const d=new Date(base); d.setUTCDate(1); from=utcISODate(d); }
+  return {from,to};
+}
+function setSearchRange(kind){
+  const {from,to}=searchRange(kind);
   document.getElementById('search-from').value=from; document.getElementById('search-to').value=to; renderSearch();
 }
 function clearSearch(){
@@ -623,15 +633,16 @@ function getSearchResults(){
   }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
 }
 function renderSearch(){
+  updateWorkspaceDateLabels();
   const results=getSearchResults(); searchResults=results;
   setCount('search-count',results.length);
   setCount('search-units',new Set(results.map(e=>String(e.unit||'').toLowerCase())).size);
   setCount('search-trucks',results.filter(e=>e.type==='T').length);
   setCount('search-reefers',results.filter(e=>e.type==='R').length);
-  const sub=document.getElementById('search-results-sub'); if(sub) sub.textContent=results.length===1?'1 matching record':'Click a unit to open its history.';
+  const sub=document.getElementById('search-results-sub'); if(sub) sub.textContent=isDesktop()? (results.length===1?'1 matching record':results.length+' matching records'):results.length===1?'1 matching record':'Click a unit to open its history.';
   const out=document.getElementById('search-results'); if(!out)return;
   if(!results.length){out.innerHTML='<div class="table-empty"><span class="ph ph-magnifying-glass"></span><p>No matching records.<br>Try a different unit or date range.</p></div>';return;}
-  out.innerHTML=isDesktop()?`<div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Type</th><th>Unit</th><th class="num">Reading</th><th>Added by</th><th>Logged</th><th></th></tr></thead><tbody>${results.map(e=>`<tr><td class="mono">${formatDate(e.date)}</td><td><span class="type-tag"><span class="ph ph-${typeIcon(e.type)}"></span>${typeLabel(e.type)}</span></td><td class="mono strong"><button class="unit-history-link table-unit-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button></td><td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td><td class="dim">${escapeHtml(e.addedBy)}</td><td class="dim">${formatAddedAt(e.createdAt)}</td><td class="actions"><button class="row-edit" title="Edit" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button></td></tr>`).join('')}</tbody></table></div>`:results.map(e=>`<div class="entry"><div class="type-badge"><span class="ph ph-${typeIcon(e.type)}"></span></div><div class="info"><button class="unit-num unit-history-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button><div class="meta">${typeLabel(e.type)} · ${escapeHtml(e.addedBy)}</div></div><div class="value">${Number(e.value).toLocaleString('en-US')}<small>${unitSuffix(e.unitOfValue)}</small></div><button class="edit-mini" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button></div>`).join('');
+  out.innerHTML=isDesktop()?`<div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Type</th><th>Unit</th><th class="num">Reading</th><th>Added by</th><th>Logged</th><th></th></tr></thead><tbody>${results.map(e=>`<tr><td class="mono">${formatDate(e.date)}</td><td><span class="type-tag"><span class="ph ph-${typeIcon(e.type)}"></span>${typeLabel(e.type)}</span></td><td class="mono strong"><button class="unit-history-link table-unit-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button></td><td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td><td class="dim">${escapeHtml(e.addedBy)}</td><td class="dim">${formatAddedAt(e.createdAt)}</td><td class="actions"><button class="row-edit" title="Edit record" aria-label="Edit record" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button></td></tr>`).join('')}</tbody></table></div>`:results.map(e=>`<div class="entry"><div class="type-badge"><span class="ph ph-${typeIcon(e.type)}"></span></div><div class="info"><button class="unit-num unit-history-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button><div class="meta">${typeLabel(e.type)} · ${escapeHtml(e.addedBy)}</div></div><div class="value">${Number(e.value).toLocaleString('en-US')}<small>${unitSuffix(e.unitOfValue)}</small></div><button class="edit-mini" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button></div>`).join('');
 }
 async function exportSearchXLSX(){
   const oldFilter=currentFilter, oldScope=currentScope;
@@ -808,6 +819,111 @@ function saveName(){
   document.querySelectorAll('.userchip-name').forEach(n => { n.textContent = user.name; });
   toast('Name updated');
 }
+
+// Desktop date fields share one calendar, while mobile keeps its own inputs.
+let workspaceCalendarTrigger=null, workspaceCalendarView=null, editReturnFocus=null;
+function updateWorkspaceDateLabels(){
+  document.querySelectorAll('[data-calendar-target]').forEach(btn=>{
+    const value=document.getElementById(btn.dataset.calendarTarget)?.value||'';
+    const label=btn.querySelector('[data-calendar-label]');
+    label.textContent=value?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):btn.dataset.placeholder;
+    label.classList.toggle('is-placeholder',!value);
+  });
+  const from=document.getElementById('search-from')?.value||'',to=document.getElementById('search-to')?.value||'';
+  document.querySelectorAll('[data-search-range]').forEach(btn=>{
+    const range=searchRange(btn.dataset.searchRange);
+    const active=from===range.from&&to===range.to;
+    btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));
+  });
+}
+function workspaceDateAllowed(id,value){
+  if(!value)return id!=='edit-date';
+  if(id==='edit-date')return value<=chicagoTodayISO();
+  const from=document.getElementById('search-from')?.value||'',to=document.getElementById('search-to')?.value||'';
+  return !(id==='search-from'&&to&&value>to)&&!(id==='search-to'&&from&&value<from);
+}
+function openWorkspaceCalendar(btn){
+  if(workspaceCalendarTrigger===btn){closeWorkspaceCalendar();return;}
+  closeWorkspaceCalendar(false);
+  workspaceCalendarTrigger=btn;
+  const field=document.getElementById(btn.dataset.calendarTarget);
+  const selected=field.value||chicagoTodayISO();
+  workspaceCalendarView=new Date(selected.slice(0,7)+'-01T00:00:00Z');
+  btn.setAttribute('aria-expanded','true');
+  const popup=document.getElementById('desktop-date-popover');
+  popup.classList.remove('hidden');
+  renderWorkspaceCalendar();
+  positionWorkspaceCalendar();
+  (popup.querySelector('.selected:not(:disabled),.today:not(:disabled)')||popup.querySelector('button')).focus({preventScroll:true});
+}
+function closeWorkspaceCalendar(restore=true){
+  if(!workspaceCalendarTrigger)return;
+  const btn=workspaceCalendarTrigger;
+  workspaceCalendarTrigger=null;
+  btn.setAttribute('aria-expanded','false');
+  document.getElementById('desktop-date-popover')?.classList.add('hidden');
+  if(restore&&btn.isConnected)btn.focus({preventScroll:true});
+}
+function positionWorkspaceCalendar(){
+  if(!workspaceCalendarTrigger)return;
+  const popup=document.getElementById('desktop-date-popover');
+  const rect=workspaceCalendarTrigger.getBoundingClientRect();
+  const left=Math.max(8,Math.min(rect.left,window.innerWidth-popup.offsetWidth-8));
+  const below=rect.bottom+7,above=rect.top-popup.offsetHeight-7;
+  const top=below+popup.offsetHeight<=window.innerHeight-8?below:Math.max(8,above);
+  popup.style.left=left+'px';popup.style.top=top+'px';
+}
+function workspaceCalendarMonth(delta){
+  if(!workspaceCalendarView)return;
+  workspaceCalendarView.setUTCMonth(workspaceCalendarView.getUTCMonth()+delta);
+  renderWorkspaceCalendar();positionWorkspaceCalendar();
+}
+function workspaceMonthDays(view){
+  const y=view.getUTCFullYear(),m=view.getUTCMonth();
+  const first=new Date(Date.UTC(y,m,1));
+  return {offset:(first.getUTCDay()+6)%7,days:new Date(Date.UTC(y,m+1,0)).getUTCDate()};
+}
+function renderWorkspaceCalendar(){
+  if(!workspaceCalendarTrigger)return;
+  const id=workspaceCalendarTrigger.dataset.calendarTarget,selected=document.getElementById(id).value;
+  const today=chicagoTodayISO(),view=workspaceCalendarView;
+  document.getElementById('workspace-calendar-month').textContent=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(view);
+  const {offset,days}=workspaceMonthDays(view);
+  const grid=document.getElementById('workspace-calendar-days');
+  grid.replaceChildren();
+  for(let i=0;i<offset;i++)grid.append(document.createElement('span'));
+  for(let day=1;day<=days;day++){
+    const date=new Date(Date.UTC(view.getUTCFullYear(),view.getUTCMonth(),day)),iso=utcISODate(date);
+    const button=document.createElement('button');
+    button.type='button';button.textContent=day;
+    button.setAttribute('aria-label',new Intl.DateTimeFormat('en-US',{dateStyle:'full',timeZone:'UTC'}).format(date));
+    button.setAttribute('aria-pressed',String(iso===selected));
+    button.disabled=!workspaceDateAllowed(id,iso);
+    button.classList.toggle('today',iso===today);button.classList.toggle('selected',iso===selected);
+    button.onclick=()=>chooseWorkspaceDate(iso);
+    grid.append(button);
+  }
+  document.getElementById('workspace-calendar-clear').classList.toggle('hidden',id==='edit-date');
+  document.getElementById('workspace-calendar-today').disabled=!workspaceDateAllowed(id,today);
+}
+function chooseWorkspaceDate(value){
+  if(!workspaceCalendarTrigger)return;
+  const id=workspaceCalendarTrigger.dataset.calendarTarget;
+  if(!workspaceDateAllowed(id,value))return;
+  document.getElementById(id).value=value;
+  closeWorkspaceCalendar();
+  updateWorkspaceDateLabels();
+  if(id.startsWith('search-'))renderSearch();
+}
+document.addEventListener('click',e=>{
+  if(workspaceCalendarTrigger&&!e.target.closest('#desktop-date-popover,[data-calendar-target]'))closeWorkspaceCalendar(false);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&workspaceCalendarTrigger){e.preventDefault();closeWorkspaceCalendar();return;}
+  if(e.key==='Escape'&&isDesktop()&&!document.getElementById('edit-record-overlay')?.classList.contains('hidden')){e.preventDefault();closeEditModal();}
+});
+window.addEventListener('resize',positionWorkspaceCalendar);
+document.addEventListener('scroll',positionWorkspaceCalendar,true);
 
 // ── Init ───────────────────────────────────────────────────────────────────
 (async function init(){

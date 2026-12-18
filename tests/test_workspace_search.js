@@ -1,0 +1,30 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync('static/js/app.js','utf8');
+const values={'search-from':{value:''},'search-to':{value:''},'search-unit':{value:''}};
+const ctx={document:{getElementById:id=>values[id],querySelectorAll:()=>[],addEventListener:()=>{}},window:{addEventListener:()=>{}},Date,Intl,console};
+vm.createContext(ctx);
+vm.runInContext(src.slice(src.indexOf('function chicagoCalendarDate(){'),src.indexOf('function renderSearch(){'))+'\n'+src.slice(src.indexOf('// Desktop date fields share one calendar'),src.indexOf('// ── Init ──')),ctx);
+vm.runInContext("chicagoCalendarDate=()=>new Date('2026-12-18T00:00:00Z'); function chicagoTodayISO(){return '2026-12-18';} let searchType='all';let entries=[{unit:'198',date:'2026-12-18',type:'T'},{unit:'198',date:'2026-12-15',type:'R'},{unit:'270',date:'2026-12-18',type:'T'}];function renderSearch(){};function setSearchType(t){searchType=t;}",ctx);
+assert.equal(vm.runInContext("searchRange('week').from",ctx),'2026-12-14');
+assert.equal(vm.runInContext("searchRange('yesterday').from",ctx),'2026-12-17');
+assert.equal(vm.runInContext("searchRange('month').from",ctx),'2026-12-01');
+assert.equal(vm.runInContext("workspaceMonthDays(new Date('2024-02-01')).days",ctx),29);
+assert.equal(vm.runInContext("workspaceMonthDays(new Date('2026-12-01')).offset",ctx),1);
+assert.equal(vm.runInContext("workspaceDateAllowed('edit-date','2026-12-19')",ctx),false);
+assert.equal(vm.runInContext("workspaceDateAllowed('edit-date','')",ctx),false);
+vm.runInContext("setSearchRange('today')",ctx);
+assert.equal(values['search-from'].value,'2026-12-18');
+assert.equal(vm.runInContext('getSearchResults().length',ctx),2);
+assert.equal(vm.runInContext("workspaceDateAllowed('search-to','2026-12-17')",ctx),false);
+values['search-unit'].value='198';
+assert.equal(vm.runInContext('getSearchResults().length',ctx),1);
+vm.runInContext("setSearchType('R')",ctx);
+assert.equal(vm.runInContext('getSearchResults().length',ctx),0);
+vm.runInContext('clearSearch()',ctx);
+assert.equal(vm.runInContext('getSearchResults().length',ctx),3);
+const html=fs.readFileSync('static/pages/app-desktop.html','utf8');
+for (const id of ['search-from','search-to','edit-date']){
+  assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+  assert.ok(html.includes('data-calendar-target="'+id+'"'));
+}
+console.log('Workspace search: date presets, month lengths, constraints, filtering and reset passed');
