@@ -2,7 +2,7 @@
 backup.py — Scheduled + on-demand JSON backups for OILLOG.
 
 All OILLOG state lives as JSON files on the Railway volume (entries, units,
-activity, settings, plus the shared users.json auth store). This module:
+activity, settings, and OILLOG authentication state). This module:
 
   * create_backup()   — zips all data files into a timestamped snapshot
   * list_backups()    — metadata for every stored backup (newest first)
@@ -15,27 +15,31 @@ No new dependencies — pure stdlib (zipfile, threading, pathlib).
 Env vars:
   BACKUP_DIR            Directory to store backups (default: <OILLOG_DATA_DIR>/backups)
   OILLOG_DATA_DIR       Dir holding entries/units/activity/settings/users_auth (default /app/data)
-  DATA_DIR              Dir holding the shared users.json auth store (default /app/data)
   MAX_BACKUPS           How many snapshots to keep (default 30)
   BACKUP_INTERVAL_SECONDS  Auto-backup interval in seconds (default 3600 = 1 hour)
   AUTO_BACKUP           Set to "0" to disable the automatic background backups
 """
 
 import json
+import contextlib
+import fcntl
+import hashlib
+import re
+import secrets
+from cryptography.fernet import Fernet
 import logging
 import os
 import shutil
 import threading
 import time
 import zipfile
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 # ── Data directories (mirror server.py + storage/user_store.py) ─────────────
 OILLOG_DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
-USER_DATA_DIR = Path(os.getenv("DATA_DIR", "/app/data"))
 
 # ── Config ──────────────────────────────────────────────────────────────────
 BACKUP_DIR = Path(os.getenv("BACKUP_DIR", str(OILLOG_DATA_DIR / "backups")))
@@ -52,14 +56,14 @@ BACKUP_OFFLOAD_ENDPOINT = os.getenv("BACKUP_OFFLOAD_ENDPOINT", "")  # e.g. https
 BACKUP_OFFLOAD_ACCESS_KEY = os.getenv("BACKUP_OFFLOAD_ACCESS_KEY", "")
 BACKUP_OFFLOAD_SECRET_KEY = os.getenv("BACKUP_OFFLOAD_SECRET_KEY", "")
 BACKUP_OFFLOAD_REGION = os.getenv("BACKUP_OFFLOAD_REGION", "us-east-1")
+BACKUP_ENCRYPTION_KEY = os.getenv("BACKUP_ENCRYPTION_KEY", "")
+BACKUP_OFFLOAD_URL_STYLE = os.getenv("BACKUP_OFFLOAD_URL_STYLE", "virtual")
 BACKUP_OFFLOAD_AUTO = os.getenv("BACKUP_OFFLOAD_AUTO", "1").lower() not in ("0", "false", "no", "off")
 
-# Files owned by this app (OILLOG_DATA_DIR)
-OILLOG_FILES = ["entries.json", "activity.json", "units.json", "settings.json", "users_auth.json"]
-# Shared with the Kurtex Alert Bot (DATA_DIR / users.json)
-USER_FILES = ["users.json"]
-
-ALL_FILES = set(OILLOG_FILES) | set(USER_FILES)
+# Never include another project's shared account store.
+BUSINESS_FILES = {"entries.json", "activity.json", "units.json", "settings.json"}
+SECURITY_FILES = {"users_auth.json", "security_state.json", ".session-key"}
+ALL_FILES = BUSINESS_FILES | SECURITY_FILES
 
 # ── Scheduler state ─────────────────────────────────────────────────────────
 _scheduler_thread = None
@@ -68,7 +72,7 @@ _scheduler_stop = threading.Event()
 
 def _source_dir(fname: str) -> Path:
     """Which data directory a given file lives in."""
-    return USER_DATA_DIR if fname in USER_FILES else OILLOG_DATA_DIR
+    return OILLOG_DATA_DIR
 
 
 # ── Core operations ─────────────────────────────────────────────────────────
@@ -86,48 +90,65 @@ def list_backups():
     return backups
 
 
-def create_backup(label=None):
-    """
-    Create a timestamped zip snapshot of every data file that exists.
-    Returns a dict {name, path, files, size} on success, None on failure.
-    """
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+@contextlib.contextmanager
+def snapshot_lock(already_locked=False):
+    # Every API request already holds this lock; the scheduler must acquire it
+    # while copying a consistent set of OILLOG-only files.
+    if already_locked:
+        yield
+        return
+    with open(OILLOG_DATA_DIR / ".security-lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+def create_backup(label=None, already_locked=False):
+    """Create a private, verified local snapshot and encrypt any remote copy."""
+    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
+    label = re.sub(r"[^a-zA-Z0-9_-]", "_", str(label or ""))[:32]
     name = f"oillog_backup_{ts}" + (f"_{label}" if label else "") + ".zip"
     dest = BACKUP_DIR / name
+    tmp = BACKUP_DIR / (name + ".partial")
     backed = []
-
     try:
-        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
-            for fname in sorted(ALL_FILES):
-                src = _source_dir(fname) / fname
-                if not src.exists():
-                    continue
-                # Write each file's bytes directly (avoids zip path-traversal issues).
-                zf.writestr(fname, src.read_bytes())
-                backed.append(fname)
-
+        manifest = {"format": 2, "created_at": datetime.now(timezone.utc).isoformat(), "files": {}}
+        with snapshot_lock(already_locked):
+            with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as raw:
+                with zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for fname in sorted(ALL_FILES):
+                        src = _source_dir(fname)
+                        src = src / fname
+                        if not src.exists():
+                            continue
+                        data = src.read_bytes()
+                        if fname.endswith(".json"):
+                            json.loads(data)  # Never accept a corrupted JSON snapshot.
+                        zf.writestr(fname, data)
+                        manifest["files"][fname] = {"sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+                        backed.append(fname)
+                    if not backed:
+                        raise ValueError("no OILLOG files")
+                    zf.writestr("manifest.json", json.dumps(manifest))
+                raw.flush()
+                os.fsync(raw.fileno())
+        with zipfile.ZipFile(tmp) as zf:
+            if zf.testzip() is not None:
+                raise ValueError("invalid backup archive")
+        os.replace(tmp, dest)
         rotate()
-        size = dest.stat().st_size
-        logger.info(f"Backup created: {name} ({len(backed)} files, {size} bytes)")
-
-        result = {"name": name, "path": str(dest), "files": backed, "size": size}
-
-        # Offload to off-volume storage if auto-offload is enabled.
-        if BACKUP_OFFLOAD_AUTO:
-            try:
-                key = offload_backup(name)
-                if key:
-                    result["offloaded_to"] = key
-            except Exception as e:
-                # Offload must never fail the backup itself.
-                logger.error(f"Auto-offload failed after backup {name}: {e}")
-
+        result = {"name": name, "files": backed, "size": dest.stat().st_size}
+        logger.info("OILLOG backup created: %s (%s files)", name, len(backed))
+        if BACKUP_OFFLOAD_ENABLED and BACKUP_OFFLOAD_AUTO:
+            key = offload_backup(name)
+            if key:
+                result["offloaded_to"] = key
+            else:
+                result["offload_error"] = True
         return result
-
     except Exception as e:
-        logger.error(f"Backup failed: {e}")
-        dest.unlink(missing_ok=True)
+        logger.error("OILLOG backup failed (%s)", type(e).__name__)
         return None
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def rotate():
@@ -152,89 +173,96 @@ def restore_backup(name):
 
     restored = []
     try:
+        # Validate the complete business snapshot before replacing anything.
         with zipfile.ZipFile(src, "r") as zf:
+            manifest = json.loads(zf.read("manifest.json")) if "manifest.json" in zf.namelist() else None
+            payloads = {}
             for fname in zf.namelist():
-                if fname in ("users_auth.json", "users.json") or fname not in ALL_FILES or "/" in fname or "\\" in fname:
+                if fname not in BUSINESS_FILES:
                     continue
-                target = _source_dir(fname) / fname
                 data = zf.read(fname)
-                tmp = target.with_suffix(".tmp")
-                tmp.write_bytes(data)
-                tmp.replace(target)
-                restored.append(fname)
-        logger.info(f"Restored {len(restored)} files from {safe_name}")
+                json.loads(data)
+                if manifest:
+                    entry = manifest["files"][fname]
+                    if entry["sha256"] != hashlib.sha256(data).hexdigest() or entry["size"] != len(data):
+                        raise ValueError("snapshot checksum mismatch")
+                payloads[fname] = data
+            if not payloads:
+                return None
+        from security import private_write
+        for fname, data in payloads.items():
+            # Business JSON only; accounts, sessions and unrelated users are never restored by this API.
+            private_write(_source_dir(fname) / fname, data.decode("utf-8"))
+            restored.append(fname)
+        logger.info("Restored %s business files from %s", len(restored), safe_name)
         return restored
-
     except Exception as e:
-        logger.error(f"Restore failed from {safe_name}: {e}")
+        logger.error("OILLOG restore failed (%s)", type(e).__name__)
         return None
 
 
 # ── Off-volume offload ──────────────────────────────────────────────────────
 
 def _s3_client():
-    """Build an S3-compatible client (AWS S3, Cloudflare R2, MinIO, …)."""
+    """S3-compatible client: endpoint is a client option, not Config."""
     import boto3
     from botocore.config import Config
-
-    kwargs = {}
-    if BACKUP_OFFLOAD_ENDPOINT:
-        kwargs["endpoint_url"] = BACKUP_OFFLOAD_ENDPOINT
-    if BACKUP_OFFLOAD_REGION:
-        kwargs["region_name"] = BACKUP_OFFLOAD_REGION
     return boto3.client(
-        "s3",
+        "s3", endpoint_url=BACKUP_OFFLOAD_ENDPOINT or None,
+        region_name=BACKUP_OFFLOAD_REGION,
         aws_access_key_id=BACKUP_OFFLOAD_ACCESS_KEY or None,
         aws_secret_access_key=BACKUP_OFFLOAD_SECRET_KEY or None,
-        config=Config(retries={"max_attempts": 3}, **kwargs),
+        config=Config(retries={"max_attempts": 3}, connect_timeout=10, read_timeout=30,
+                      s3={"addressing_style": BACKUP_OFFLOAD_URL_STYLE}),
     )
 
-
 def offload_backup(name=None):
-    """
-    Upload a backup zip to off-volume S3-compatible storage.
-    If name is None, uploads the most recent local backup.
-    Returns the object key on success, None on failure.
-    """
+    """Upload only authenticated-encrypted bytes, verify size + SHA metadata."""
     if not BACKUP_OFFLOAD_ENABLED:
         return None
-    if not BACKUP_OFFLOAD_BUCKET:
-        logger.warning("BACKUP_OFFLOAD_ENABLED=1 but BACKUP_OFFLOAD_BUCKET not set; skipping offload")
+    if not BACKUP_OFFLOAD_BUCKET or not BACKUP_ENCRYPTION_KEY:
+        logger.error("OILLOG backup offload missing bucket or encryption key")
         return None
-
     try:
+        if name:
+            src = BACKUP_DIR / os.path.basename(name)
+        else:
+            backups = sorted(BACKUP_DIR.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+            if not backups:
+                return None
+            src = backups[0]
+        raw = src.read_bytes()
+        # Legacy backups may contain another project's accounts. Rebuild a
+        # fresh OILLOG-only snapshot instead of ever sending those files.
+        with zipfile.ZipFile(src) as zf:
+            if "manifest.json" not in zf.namelist() or not set(zf.namelist()) <= ALL_FILES | {"manifest.json"}:
+                logger.error("OILLOG offload refused non-isolated legacy snapshot")
+                return None
+        cipher = Fernet(BACKUP_ENCRYPTION_KEY.encode())
+        payload = cipher.encrypt(raw)
+        if cipher.decrypt(payload) != raw:
+            raise ValueError("encryption roundtrip failed")
+        sha = hashlib.sha256(payload).hexdigest()
+        key = f"oillog-backups/{src.name}.fernet"
         s3 = _s3_client()
-    except Exception as e:
-        logger.error(f"Offload failed: could not create S3 client: {e}")
-        return None
-
-    # Pick the file to offload.
-    if name:
-        src = BACKUP_DIR / os.path.basename(name)
-        if not src.exists():
-            logger.error(f"Offload failed: backup not found: {name}")
-            return None
-    else:
-        backups = sorted(BACKUP_DIR.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
-        if not backups:
-            logger.warning("Offload skipped: no local backups to upload")
-            return None
-        src = backups[0]
-
-    key = f"oillog-backups/{src.name}"
-    try:
-        s3.upload_file(str(src), BACKUP_OFFLOAD_BUCKET, key)
-        logger.info(f"Offloaded backup to s3://{BACKUP_OFFLOAD_BUCKET}/{key}")
+        s3.put_object(Bucket=BACKUP_OFFLOAD_BUCKET, Key=key, Body=payload,
+                      ContentType="application/octet-stream", Metadata={"sha256": sha})
+        meta = s3.head_object(Bucket=BACKUP_OFFLOAD_BUCKET, Key=key)
+        if meta["ContentLength"] != len(payload) or meta.get("Metadata", {}).get("sha256") != sha:
+            raise ValueError("upload verification failed")
+        logger.info("OILLOG encrypted backup verified: %s", key)
         return key
     except Exception as e:
-        logger.error(f"Offload failed to upload {src.name}: {e}")
+        logger.error("OILLOG backup offload failed (%s)", type(e).__name__)
         return None
-
 
 # ── Automatic scheduler ─────────────────────────────────────────────────────
 
 def _scheduler_loop(interval):
-    while not _scheduler_stop.wait(interval):
+    # Produce a fresh snapshot shortly after each deploy, then hourly.
+    delay = 5
+    while not _scheduler_stop.wait(delay):
+        delay = interval
         try:
             create_backup(label="auto")
         except Exception as e:

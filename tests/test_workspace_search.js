@@ -3,7 +3,7 @@ const src=fs.readFileSync('static/js/app.js','utf8');
 const values={'search-from':{value:''},'search-to':{value:''},'search-unit':{value:''},'activity-from':{value:'2026-12-05'},'activity-to':{value:'2026-12-10'}};
 const ctx={document:{getElementById:id=>values[id],querySelectorAll:()=>[],addEventListener:()=>{}},window:{addEventListener:()=>{}},Date,Intl,console};
 vm.createContext(ctx);
-vm.runInContext(src.slice(src.indexOf('function chicagoCalendarDate(){'),src.indexOf('function renderSearch(){'))+'\n'+src.slice(src.indexOf('// Desktop date fields share one calendar'),src.indexOf('function setWorkspaceTheme(')),ctx);
+vm.runInContext(src.slice(src.indexOf('function chicagoCalendarDate(){'),src.indexOf('function renderSearch(){'))+'\n'+src.slice(src.indexOf('// Desktop date fields share one calendar'),src.indexOf('// Custom selects preserve')),ctx);
 vm.runInContext("chicagoCalendarDate=()=>new Date('2026-12-18T00:00:00Z'); function chicagoTodayISO(){return '2026-12-18';} let searchType='all';let entries=[{unit:'198',date:'2026-12-18',type:'T'},{unit:'198',date:'2026-12-15',type:'R'},{unit:'270',date:'2026-12-18',type:'T'}];function renderSearch(){};function setSearchType(t){searchType=t;}",ctx);
 assert.equal(vm.runInContext("searchRange('week').from",ctx),'2026-12-14');
 assert.equal(vm.runInContext("searchRange('yesterday').from",ctx),'2026-12-17');

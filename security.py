@@ -187,7 +187,7 @@ def install(app, directory, load_users, save_users):
         now = int(time.time())
         g.security["sessions"][digest(sid)] = {"username": username, "fingerprint": fingerprint(user),
             "realm": realm(), "created": now, "expires": now + (30 * DAY if remember else 12 * 3600),
-            "device": request.user_agent.string[:160]}
+            "device": request.user_agent.string[:160], "remember": bool(remember)}
         session["sid"] = sid
         session.permanent = bool(remember)
         session["user"] = {"id": username, "username": username, "first_name": user.get("name", username),
@@ -324,8 +324,9 @@ def install(app, directory, load_users, save_users):
         candidate["recovery_codes"] = [digest(code) for code in codes]
         users[username] = candidate
         save_users(users)
+        remember = session.permanent
         revoke(username)
-        issue(username, candidate)
+        issue(username, candidate, remember)
         return jsonify(ok=True, recovery_codes=codes)
 
     @app.post("/auth/security/password")
@@ -344,8 +345,9 @@ def install(app, directory, load_users, save_users):
             return error("invalid_code", 401)
         user["password_hash"] = hash_password(data["new_password"])
         save_users(users)
+        remember = session.permanent
         revoke(username)
-        return issue(username, user)
+        return issue(username, user, remember)
 
     @app.post("/auth/security/revoke")
     def revoke_session():

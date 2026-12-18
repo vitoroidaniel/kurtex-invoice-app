@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=28">
-<link rel="stylesheet" href="css/app-desktop.css?v=28">
+<link rel="stylesheet" href="css/app-base.css?v=29">
+<link rel="stylesheet" href="css/app-desktop.css?v=29">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -34,8 +34,8 @@
   </div>
 </div>
 
-<div class="edit-record-overlay hidden" id="edit-record-overlay" onclick="closeEditModal(event)">
-  <div class="edit-record-modal" role="dialog" aria-modal="true" aria-labelledby="edit-record-title" onclick="event.stopPropagation()">
+<div class="edit-record-overlay hidden" id="edit-record-overlay">
+  <div class="edit-record-modal" role="dialog" aria-modal="false" aria-labelledby="edit-record-title" onclick="event.stopPropagation()">
     <div class="edit-record-head">
       <h2 id="edit-record-title">Edit record</h2>
       <button type="button" class="edit-record-close" aria-label="Close editor" onclick="closeEditModal()"><span class="ph ph-x"></span></button>
@@ -118,6 +118,7 @@
           <form id="login-form" class="login-form" onsubmit="return false;">
             <input type="text" id="l-username" placeholder="Username" autocomplete="username" required>
             <input type="password" id="l-password" placeholder="Password" autocomplete="current-password" required>
+            <label class="login-remember" id="main-remember-row"><input type="checkbox" id="l-remember"> <span>Remember me for 30 days</span></label>
             <button type="submit" class="btn btn-primary"><span class="ph ph-sign-in"></span>Sign in</button>
           </form>
           <p class="muted">Agent accounts are created by the administrator. <a class="admin-login-link" href="/admin">Admin sign-in</a></p>
@@ -259,7 +260,7 @@
             <div class="settings-body">
               <div class="workspace-setting-row"><div><span>Sign-in method</span></div><strong id="settings-login-method">—</strong></div>
               <div class="workspace-setting-row"><div><span>Your entries</span></div><strong id="settings-total">0</strong></div>
-              <div class="workspace-setting-row"><div><span>App version</span></div><strong data-build>28</strong></div>
+              <div class="workspace-setting-row"><div><span>App version</span></div><strong data-build>29</strong></div>
               <div class="workspace-setting-row"><div><span>Sign out</span><p>Ends this workspace session only.</p></div><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
             </div>
           </section>
@@ -269,7 +270,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=28"></script>
+<script src="js/app.js?v=29"></script>
 </body>
 </html>
 

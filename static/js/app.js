@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '28';
+const APP_BUILD = '29';
 
 let user = null;
 let entries = [];
@@ -172,6 +172,7 @@ function mainMfaScreen(active){
   }
   mainMfaField.classList.toggle('hidden',!active);mainMfaField.required=active;mainMfaField.disabled=!active;
   mainMfaBack.classList.toggle('hidden',!active);
+  document.getElementById('main-remember-row')?.classList.toggle('hidden',active);
   mainLoginSubmit.textContent=active?'Verify':'Sign in';
   mainMfaField.value='';
   if(active)mainMfaField.focus();
@@ -186,7 +187,7 @@ mainLoginForm.addEventListener('submit', async function(e){
   if(!mainMfaPending&&(!username || !password)){ showLoginError('missing_fields'); return; }
   mainLoginSubmit.disabled=true;
   try {
-    const res=mainMfaPending?await api('POST','/auth/mfa',{code:mainMfaField.value}):await api('POST','/auth/password',{username,password});
+    const res=mainMfaPending?await api('POST','/auth/mfa',{code:mainMfaField.value}):await api('POST','/auth/password',{username,password,remember:document.getElementById('l-remember')?.checked===true});
     if(res.mfa_required){document.getElementById('l-password').value='';mainMfaScreen(true);return;}
     if(res.ok && res.user){
       const su=res.user;
@@ -326,7 +327,9 @@ const SCREEN_META = {
 };
 
 function showScreen(name){
+  if(isDesktop()&&!document.getElementById('edit-record-overlay')?.classList.contains('hidden'))closeEditModal();
   closeWorkspaceCalendar(false);
+  closeWorkspaceSelect(false);
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
@@ -365,7 +368,9 @@ function resetAddForm(){
   if(title && document.getElementById('screen-add')?.classList.contains('active')){ title.textContent='New oil change'; if(sub)sub.textContent='Record the service details from your shop invoice.'; }
 }
 
+let editSaving=false;
 function editEntry(id){
+  if(editSaving)return;
   const e=entries.find(x=>String(x.id)===String(id));
   if(!e) return;
   if(!navigator.onLine){ toast('Connect to the internet to edit a saved record'); return; }
@@ -379,6 +384,7 @@ function editEntry(id){
   document.getElementById('edit-unit').value=e.unit||'';
   document.getElementById('edit-value').value=e.value ?? '';
   overlay.classList.remove('hidden');
+  if(isDesktop())positionEditWindow();
   setTimeout(()=>document.getElementById('edit-unit')?.focus(),50);
 }
 
@@ -390,6 +396,7 @@ function setEditType(type){
 }
 
 function closeEditModal(event){
+  if(editSaving)return;
   if(event && event.target!==event.currentTarget) return;
   const overlay=document.getElementById('edit-record-overlay');
   closeWorkspaceCalendar(false);
@@ -401,7 +408,7 @@ function closeEditModal(event){
 
 async function saveEditModal(event){
   event.preventDefault();
-  if(!editingEntryId) return;
+  if(!editingEntryId||editSaving) return;
   const old=entries.find(x=>String(x.id)===String(editingEntryId));
   if(!old) return;
   if(!navigator.onLine){ toast('Connect to the internet to save changes'); return; }
@@ -415,15 +422,17 @@ async function saveEditModal(event){
   if(!unit){ toast('⚠ Enter a unit number'); return; }
   if(!valueRaw || !Number.isFinite(value) || value<0){ toast('⚠ Enter a valid mileage / engine hours value'); return; }
   const updated={...old,date,type,unit,unitOfValue:type==='R'?'hr':'mi',value:String(value),editedAt:Date.now()};
+  const id=editingEntryId;editSaving=true;
+  const submit=event.currentTarget.querySelector('button[type=submit]');if(submit)submit.disabled=true;
   try{
-    await api('PUT','/api/entries/'+encodeURIComponent(editingEntryId),updated);
-    entries=entries.map(x=>String(x.id)===String(editingEntryId)?updated:x);
+    await api('PUT','/api/entries/'+encodeURIComponent(id),updated);
+    entries=entries.map(x=>String(x.id)===String(id)?updated:x);
     writeCachedEntries();
-    closeEditModal();
+    editSaving=false;closeEditModal();
     renderList();
     if(document.getElementById('screen-search')?.classList.contains('active')) renderSearch();
     toast('✓ Changes saved');
-  }catch(err){ toast(navigator.onLine ? 'Error saving changes' : 'Offline — changes not saved'); }
+  }catch(err){ toast(navigator.onLine ? 'Error saving changes' : 'Offline — changes not saved'); }finally{editSaving=false;if(submit)submit.disabled=false;}
 }
 
 function selectType(t){
@@ -705,6 +714,7 @@ function clearActivityFilters(){
 function activityActionLabel(action){ return action==='added'?'Added':action==='edited'?'Edited':action==='deleted'||action==='deleted_all'?'Deleted':'Activity'; }
 function renderActivity(){
   updateWorkspaceDateLabels();
+  syncWorkspaceSelect(document.getElementById('activity-action'));
   const box=document.getElementById('activity-list'); if(!box)return;
   const q=(document.getElementById('activity-unit')?.value||'').trim().toLowerCase();
   const action=document.getElementById('activity-action')?.value||'all';
@@ -834,7 +844,7 @@ function closeUnitHistory(e){
 }
 
 function renderSettings(){
-  const theme=document.getElementById('settings-theme');if(theme)theme.value=document.documentElement.dataset.theme||'light';
+  const theme=document.getElementById('settings-theme');if(theme){theme.value=document.documentElement.dataset.theme||'light';syncWorkspaceSelect(theme);}
   document.getElementById('settings-total').textContent = user ? entries.filter(e=>e.addedBy===user.name).length : 0;
   // Live build stamp: if this still shows an older number after a deploy, the
   // page you are looking at came from a cache, not from the server.
@@ -958,11 +968,83 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',positionWorkspaceCalendar);
 document.addEventListener('scroll',positionWorkspaceCalendar,true);
 
+// Custom selects preserve the existing native values/change handlers.
+let activeWorkspaceSelect=null;
+function syncWorkspaceSelect(select){
+  if(!select)return;
+  const wrapper=select.closest('.custom-select');
+  if(!wrapper)return;
+  wrapper.querySelector('.custom-select-label').textContent=select.selectedOptions[0]?.textContent||'Select';
+  wrapper.querySelectorAll('[role=option]').forEach((option,i)=>option.setAttribute('aria-selected',String(i===select.selectedIndex)));
+}
+function closeWorkspaceSelect(restore=true){
+  if(!activeWorkspaceSelect)return;
+  const wrapper=activeWorkspaceSelect;activeWorkspaceSelect=null;
+  wrapper.querySelector('.custom-select-menu').classList.add('hidden');
+  const trigger=wrapper.querySelector('.custom-select-trigger');trigger.setAttribute('aria-expanded','false');
+  if(restore)trigger.focus();
+}
+function openWorkspaceSelect(wrapper,focus=true){
+  if(activeWorkspaceSelect===wrapper){closeWorkspaceSelect();return;}
+  closeWorkspaceSelect(false);closeWorkspaceCalendar(false);
+  activeWorkspaceSelect=wrapper;const menu=wrapper.querySelector('.custom-select-menu'),trigger=wrapper.querySelector('.custom-select-trigger');
+  menu.classList.remove('hidden');trigger.setAttribute('aria-expanded','true');
+  menu.classList.toggle('above',trigger.getBoundingClientRect().bottom+menu.offsetHeight+8>window.innerHeight);
+  if(focus)(menu.querySelector('[aria-selected=true]')||menu.querySelector('[role=option]'))?.focus();
+}
+function enhanceWorkspaceSelect(select){
+  const wrapper=document.createElement('div');wrapper.className='custom-select';
+  select.before(wrapper);wrapper.append(select);select.classList.add('hidden');
+  const trigger=document.createElement('button');trigger.type='button';trigger.className='custom-select-trigger';trigger.id=select.id+'-trigger';
+  trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');
+  trigger.setAttribute('aria-controls',select.id+'-menu');
+  const label=document.querySelector('label[for="'+select.id+'"]');if(label){label.htmlFor=trigger.id;trigger.setAttribute('aria-label',label.textContent.trim());}
+  trigger.innerHTML='<span class="custom-select-label"></span><span class="ph ph-caret-down"></span>';
+  const menu=document.createElement('div');menu.id=select.id+'-menu';menu.className='custom-select-menu hidden';menu.setAttribute('role','listbox');
+  [...select.options].forEach((option,i)=>{
+    const item=document.createElement('button');item.type='button';item.setAttribute('role','option');item.className='custom-select-option';
+    const text=document.createElement('span');text.textContent=option.textContent;
+    const check=document.createElement('span');check.className='ph ph-check';item.append(text,check);
+    item.disabled=option.disabled;
+    item.onclick=()=>{select.selectedIndex=i;syncWorkspaceSelect(select);closeWorkspaceSelect();select.dispatchEvent(new Event('change',{bubbles:true}));};
+    menu.append(item);
+  });
+  wrapper.append(trigger,menu);trigger.onclick=()=>openWorkspaceSelect(wrapper);
+  trigger.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openWorkspaceSelect(wrapper);}};
+  menu.onkeydown=e=>{
+    const items=[...menu.querySelectorAll('[role=option]:not(:disabled)')],i=items.indexOf(document.activeElement);
+    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;items[next]?.focus();}
+    if(e.key==='Tab'){closeWorkspaceSelect(false);}
+  };
+  select.addEventListener('change',()=>syncWorkspaceSelect(select));syncWorkspaceSelect(select);
+}
+function positionEditWindow(){
+  if(!isDesktop())return;
+  const popup=document.querySelector('#edit-record-overlay .edit-record-modal');
+  if(!popup||popup.closest('.hidden'))return;
+  const rect=editReturnFocus?.getBoundingClientRect(),gap=9;
+  let left=rect?rect.right-popup.offsetWidth:(window.innerWidth-popup.offsetWidth)/2;
+  let top=rect?rect.bottom+gap:(window.innerHeight-popup.offsetHeight)/2;
+  if(rect&&top+popup.offsetHeight>window.innerHeight-12)top=rect.top-popup.offsetHeight-gap;
+  popup.style.left=Math.max(12,Math.min(left,window.innerWidth-popup.offsetWidth-12))+'px';
+  popup.style.top=Math.max(12,Math.min(top,window.innerHeight-popup.offsetHeight-12))+'px';
+}
+document.addEventListener('click',e=>{
+  if(activeWorkspaceSelect&&!e.target.closest('.custom-select'))closeWorkspaceSelect(false);
+  if(!isDesktop()||editSaving)return;
+  const popup=document.getElementById('edit-record-overlay');
+  if(popup&&!popup.classList.contains('hidden')&&!e.target.closest('.edit-record-modal,#desktop-date-popover,.row-edit,.edit-mini'))closeEditModal();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeWorkspaceSelect){e.preventDefault();closeWorkspaceSelect();}});
+window.addEventListener('resize',()=>{positionEditWindow();closeWorkspaceSelect(false);});
+document.addEventListener('scroll',e=>{if(!e.target.closest?.('.custom-select-menu'))closeWorkspaceSelect(false);},true);
+if(isDesktop())document.querySelectorAll('select.workspace-select').forEach(enhanceWorkspaceSelect);
+
 function setWorkspaceTheme(theme){
   const value=theme==='dark'?'dark':'light';
   document.documentElement.dataset.theme=value;
   localStorage.setItem('oillog_workspace_theme',value);
-  const select=document.getElementById('settings-theme');if(select)select.value=value;
+  const select=document.getElementById('settings-theme');if(select){select.value=value;syncWorkspaceSelect(select);}
   const button=document.getElementById('header-theme');if(button){button.setAttribute('aria-label',value==='dark'?'Switch to light theme':'Switch to dark theme');button.querySelector('.ph').className='ph ph-'+(value==='dark'?'sun':'moon');}
 }
 if(isDesktop())setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light');
