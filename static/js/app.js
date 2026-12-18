@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '27';
+const APP_BUILD = '28';
 
 let user = null;
 let entries = [];
@@ -138,6 +138,10 @@ const LOGIN_ERROR_MESSAGES = {
   missing_fields: 'Enter your username and password.',
   invalid_credentials: 'Incorrect username or password.',
   network_error: 'Could not reach the server. Try again.',
+  forbidden_role: 'Use an agent account here. Administrator accounts sign in at /admin.',
+  invalid_code: 'Invalid or already used code.',
+  challenge_expired: 'Verification expired. Sign in again.',
+  rate_limited: 'Too many attempts. Try again in a few minutes.',
 };
 function showLoginError(code, raw){
   const box = document.getElementById('login-error');
@@ -150,32 +154,49 @@ function clearLoginError(){
   if(box){ box.classList.add('hidden'); box.textContent=''; }
 }
 
-document.getElementById('login-form').addEventListener('submit', async function(e){
+let mainMfaPending=false;
+const mainLoginForm=document.getElementById('login-form');
+const mainMfaField=document.createElement('input');
+mainMfaField.id='l-mfa-code';mainMfaField.placeholder='Authenticator or recovery code';
+mainMfaField.autocomplete='one-time-code';mainMfaField.classList.add('hidden');
+mainMfaField.setAttribute('aria-label','Authenticator or recovery code');
+const mainMfaBack=document.createElement('button');
+mainMfaBack.type='button'; mainMfaBack.className='btn hidden'; mainMfaBack.textContent='Back to sign in';
+const mainLoginSubmit=mainLoginForm.querySelector('button[type=submit]');
+mainLoginForm.insertBefore(mainMfaField,mainLoginSubmit);
+mainLoginForm.append(mainMfaBack);
+function mainMfaScreen(active){
+  mainMfaPending=active;
+  for(const id of ['l-username','l-password']){
+    const f=document.getElementById(id);f.classList.toggle('hidden',active);f.required=!active;f.disabled=active;
+  }
+  mainMfaField.classList.toggle('hidden',!active);mainMfaField.required=active;mainMfaField.disabled=!active;
+  mainMfaBack.classList.toggle('hidden',!active);
+  mainLoginSubmit.textContent=active?'Verify':'Sign in';
+  mainMfaField.value='';
+  if(active)mainMfaField.focus();
+}
+mainMfaBack.onclick=()=>{mainMfaScreen(false);clearLoginError();};
+mainLoginForm.addEventListener('submit', async function(e){
   e.preventDefault();
   if(!enforceDeviceShell()) return;
   clearLoginError();
   const username = document.getElementById('l-username').value.trim();
   const password = document.getElementById('l-password').value;
-  if(!username || !password){ showLoginError('missing_fields'); return; }
+  if(!mainMfaPending&&(!username || !password)){ showLoginError('missing_fields'); return; }
+  mainLoginSubmit.disabled=true;
   try {
-    const res = await api('POST', '/auth/password', { username, password });
-    if(res.mfa_required){location.assign('/admin-login?mfa=1');return;}
+    const res=mainMfaPending?await api('POST','/auth/mfa',{code:mainMfaField.value}):await api('POST','/auth/password',{username,password});
+    if(res.mfa_required){document.getElementById('l-password').value='';mainMfaScreen(true);return;}
     if(res.ok && res.user){
-      const su = res.user;
-      user = {
-        method: 'password',
-        id: su.id,
-        name: su.first_name || su.username || username,
-        username: su.username || username,
-        role: su.role || 'agent',
-      };
-      saveUserLocal(user);
-      if(!enforceDeviceShell()) return;
+      const su=res.user;
+      user={method:'password',id:su.id,name:su.first_name||su.username||username,username:su.username||username,role:su.role||'agent'};
+      mainMfaScreen(false);mainLoginForm.reset();saveUserLocal(user);
+      if(!enforceDeviceShell())return;
       await enterApp();
-    } else {
-      showLoginError(res.error || 'invalid_credentials');
-    }
-  } catch(err){ showLoginError('network_error'); }
+    }else showLoginError(res.error||'invalid_credentials');
+  }catch(err){if(err.message==='challenge_expired')mainMfaScreen(false);showLoginError(LOGIN_ERROR_MESSAGES[err.message]?err.message:'network_error');}
+  finally{mainLoginSubmit.disabled=false;}
 });
 
 function isDesktop(){ const a=document.getElementById('app'); return a && a.dataset.layout === 'desktop'; }
@@ -187,11 +208,11 @@ function setAuthed(on){
   if(nav) nav.classList.toggle('hidden', !on);
 }
 
-function logout(){
+async function logout(){
   if(!confirm('Are you sure you want to logout?')) return;
+  try { await api('POST', '/logout'); } catch(e) { toast('Could not sign out. Try again.'); return; }
   localStorage.removeItem(USER_KEY); user = null;
   stopSync();
-  try { api('POST', '/logout'); } catch(e) {}
   setAuthed(false);
   document.getElementById('login-form').reset();
   showScreen('login');
@@ -202,7 +223,6 @@ function forceRelogin(msg){
   // clear the stale local user and return to the login screen.
   localStorage.removeItem(USER_KEY); user = null;
   stopSync();
-  try { api('POST', '/logout'); } catch(e) {}
   setAuthed(false);
   document.getElementById('login-form').reset();
   showScreen('login');
@@ -269,7 +289,9 @@ async function enterApp(){
     chipNames.forEach(n => { n.textContent = user ? user.name : '—'; });
   }
   document.getElementById('s-name').value = user ? user.name : '';
-  document.getElementById('settings-login-method').textContent = user ? 'Account ('+user.name+')' : '—';
+  document.getElementById('settings-login-method').textContent = user ? (isDesktop()?'Username and password':'Account ('+user.name+')') : '—';
+  const usernameEl=document.getElementById('settings-username');if(usernameEl)usernameEl.textContent=user?.username||'—';
+  const settingsRole=document.getElementById('settings-role');if(settingsRole)settingsRole.textContent=user?.role==='agent'?'Agent':'—';
   setAuthed(true);
   const roleEl = document.getElementById('side-role');
   if(roleEl) roleEl.textContent = user && user.role ? user.role.replace(/_/g,' ') : 'Agent';
@@ -314,7 +336,8 @@ function showScreen(name){
   const headTitle = document.getElementById('head-title');
   if(meta && headTitle){
     headTitle.textContent = meta.title;
-    document.getElementById('head-sub').textContent = meta.sub;
+    const sub=document.getElementById('head-sub');if(sub)sub.textContent=meta.sub;
+    const icon=document.getElementById('head-icon');if(icon)icon.className='ph ph-'+({add:'plus-circle',list:'list',search:'magnifying-glass',activity:'clock-counter-clockwise',settings:'gear-six'}[name]||'squares-four')+' header-section-icon';
   }
   if(name==='add') renderHomeRecentRecords();
   if(name==='list'){ fetchAllEntries().then(list=>{ entries=list; renderList(); }); }
@@ -339,7 +362,7 @@ function resetAddForm(){
   if(btn) btn.innerHTML='<span class="ph ph-plus"></span> Add record';
   const title=document.getElementById('head-title');
   const sub=document.getElementById('head-sub');
-  if(title && document.getElementById('screen-add')?.classList.contains('active')){ title.textContent='New oil change'; sub.textContent='Record the service details from your shop invoice.'; }
+  if(title && document.getElementById('screen-add')?.classList.contains('active')){ title.textContent='New oil change'; if(sub)sub.textContent='Record the service details from your shop invoice.'; }
 }
 
 function editEntry(id){
@@ -670,30 +693,33 @@ function activityDayLabel(iso){
   const d=new Date(iso+'T12:00:00');
   const y=new Date(today+'T12:00:00');
   const diff=Math.round((y-d)/86400000);
-  if(diff===0)return 'TODAY';
-  if(diff===1)return 'YESTERDAY';
-  return new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'2-digit'}).format(d).toUpperCase();
+  if(diff===0)return 'Today';
+  if(diff===1)return 'Yesterday';
+  return new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(iso+'T00:00:00Z'));
 }
 function clearActivityFilters(){
   ['activity-unit','activity-from','activity-to'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   const action=document.getElementById('activity-action'); if(action)action.value='all';
   renderActivity();
 }
-function activityActionLabel(action){ return action==='added'?'Added':action==='edited'?'Edited':action==='deleted'?'Deleted':'Activity'; }
+function activityActionLabel(action){ return action==='added'?'Added':action==='edited'?'Edited':action==='deleted'||action==='deleted_all'?'Deleted':'Activity'; }
 function renderActivity(){
+  updateWorkspaceDateLabels();
   const box=document.getElementById('activity-list'); if(!box)return;
   const q=(document.getElementById('activity-unit')?.value||'').trim().toLowerCase();
   const action=document.getElementById('activity-action')?.value||'all';
   const from=document.getElementById('activity-from')?.value||'';
   const to=document.getElementById('activity-to')?.value||'';
   const counts={total:activityEntries.length,added:0,edited:0,deleted:0};
-  activityEntries.forEach(a=>{if(counts[a.action]!==undefined)counts[a.action]++;});
+  activityEntries.forEach(a=>{if(a.action==='deleted_all')counts.deleted++;else if(counts[a.action]!==undefined)counts[a.action]++;});
   ['total','added','edited','deleted'].forEach(k=>{const el=document.getElementById('activity-'+k);if(el)el.textContent=counts[k];});
   const rows=activityEntries.filter(a=>{
     const day=activityDateISO(a.timestamp);
     return (!q||String(a.unit||'').toLowerCase().includes(q)||String(a.description||'').toLowerCase().includes(q)||String(a.user||'').toLowerCase().includes(q)) &&
       (action==='all'||a.action===action) && (!from||day>=from) && (!to||day<=to);
   }).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+  const visible=document.getElementById('activity-visible');
+  if(visible)visible.textContent=rows.length+' '+(rows.length===1?'event':'events');
   if(!rows.length){box.innerHTML='<div class="table-empty activity-empty"><span class="ph ph-clock-counter-clockwise"></span><p>No activity found</p><small>Try changing your filters.</small></div>';return;}
   const groups=[];
   rows.forEach(a=>{const day=activityDateISO(a.timestamp);let g=groups.find(x=>x.day===day);if(!g){g={day,rows:[]};groups.push(g);}g.rows.push(a);});
@@ -808,13 +834,18 @@ function closeUnitHistory(e){
 }
 
 function renderSettings(){
+  const theme=document.getElementById('settings-theme');if(theme)theme.value=document.documentElement.dataset.theme||'light';
   document.getElementById('settings-total').textContent = user ? entries.filter(e=>e.addedBy===user.name).length : 0;
   // Live build stamp: if this still shows an older number after a deploy, the
   // page you are looking at came from a cache, not from the server.
   document.querySelectorAll('[data-build]').forEach(el => { el.textContent = APP_BUILD; });
 }
-function saveName(){
+async function saveName(){
   const name = document.getElementById('s-name').value.trim() || user.name;
+  if(isDesktop()){
+    try{await api('POST','/auth/profile',{name});}
+    catch(e){document.getElementById('s-name').value=user.name;toast('Could not update name. Try again.');return;}
+  }
   user.name = name; saveUserLocal(user);
   document.querySelectorAll('.userchip-name').forEach(n => { n.textContent = user.name; });
   toast('Name updated');
@@ -839,8 +870,9 @@ function updateWorkspaceDateLabels(){
 function workspaceDateAllowed(id,value){
   if(!value)return id!=='edit-date';
   if(id==='edit-date')return value<=chicagoTodayISO();
-  const from=document.getElementById('search-from')?.value||'',to=document.getElementById('search-to')?.value||'';
-  return !(id==='search-from'&&to&&value>to)&&!(id==='search-to'&&from&&value<from);
+  const group=id.startsWith('activity-')?'activity':'search';
+  const from=document.getElementById(group+'-from')?.value||'',to=document.getElementById(group+'-to')?.value||'';
+  return !(id===group+'-from'&&to&&value>to)&&!(id===group+'-to'&&from&&value<from);
 }
 function openWorkspaceCalendar(btn){
   if(workspaceCalendarTrigger===btn){closeWorkspaceCalendar();return;}
@@ -914,6 +946,7 @@ function chooseWorkspaceDate(value){
   closeWorkspaceCalendar();
   updateWorkspaceDateLabels();
   if(id.startsWith('search-'))renderSearch();
+  if(id.startsWith('activity-'))renderActivity();
 }
 document.addEventListener('click',e=>{
   if(workspaceCalendarTrigger&&!e.target.closest('#desktop-date-popover,[data-calendar-target]'))closeWorkspaceCalendar(false);
@@ -925,10 +958,20 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('resize',positionWorkspaceCalendar);
 document.addEventListener('scroll',positionWorkspaceCalendar,true);
 
+function setWorkspaceTheme(theme){
+  const value=theme==='dark'?'dark':'light';
+  document.documentElement.dataset.theme=value;
+  localStorage.setItem('oillog_workspace_theme',value);
+  const select=document.getElementById('settings-theme');if(select)select.value=value;
+  const button=document.getElementById('header-theme');if(button){button.setAttribute('aria-label',value==='dark'?'Switch to light theme':'Switch to dark theme');button.querySelector('.ph').className='ph ph-'+(value==='dark'?'sun':'moon');}
+}
+if(isDesktop())setWorkspaceTheme(localStorage.getItem('oillog_workspace_theme')||'light');
+
 // ── Init ───────────────────────────────────────────────────────────────────
 (async function init(){
   if(!enforceDeviceShell()) return;
   user = loadUser();
+  if(user && user.role!=='agent'){user=null;localStorage.removeItem(USER_KEY);}
   try {
     const status = await api('GET', '/auth/status');
     if(status.ok && status.user) {

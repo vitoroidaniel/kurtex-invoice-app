@@ -37,7 +37,7 @@ app.config['SESSION_COOKIE_DOMAIN'] = None
 @app.after_request
 def _cache_headers(resp):
     ctype = resp.headers.get("Content-Type", "")
-    if request.path.startswith(("/auth/", "/api/")) or request.path in ("/admin", "/admin-login", "/logout"):
+    if security.realm_route().startswith(("/auth/", "/api/")) or request.path in ("/admin", "/admin-login", "/logout", "/admin/logout"):
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["Pragma"] = "no-cache"
     elif "text/html" in ctype:
@@ -53,7 +53,7 @@ DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
 # is instantly visible instead of silently serving an old layout.
 # Must match the build baked into static/js/app.js (?v=N) and the service worker
 # (oillog-vN), otherwise the client wipes its cache and reloads on every load.
-APP_BUILD = "27"
+APP_BUILD = "28"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
@@ -168,7 +168,7 @@ def admin_required(f):
         user = session.get("user")
         if not user:
             return jsonify({"error": "unauthorized"}), 401
-        if user.get("role") not in ADMIN_ROLES:
+        if security.realm() != "admin" or user.get("role") not in ADMIN_ROLES:
             return jsonify({"error": "forbidden_role"}), 403
         return f(*args, **kwargs)
     return wrapper
@@ -510,6 +510,21 @@ def health():
         "data_dir": str(DATA_DIR),
     })
 
+
+# The admin's browser uses /admin/auth and /admin/api exclusively. The same
+# data handlers keep both workspaces on the existing business records.
+for rule in list(app.url_map.iter_rules()):
+    if (rule.rule.startswith("/api/") or
+        (rule.rule.startswith("/auth/") and rule.rule != "/auth/register") or
+        rule.rule == "/logout"):
+        app.add_url_rule("/admin" + rule.rule, endpoint="admin_realm_" + rule.endpoint,
+                         view_func=app.view_functions[rule.endpoint],
+                         methods=rule.methods - {"HEAD", "OPTIONS"})
+
+# Stale admin clients must reload instead of accidentally signing in to the app.
+@app.post("/auth/password-admin")
+def retired_admin_login():
+    return jsonify(ok=False, error="reload_admin_login"), 409
 
 # ── Main ──────────────────────────────────────────────────────────────────
 

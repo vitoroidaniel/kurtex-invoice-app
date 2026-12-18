@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=27">
-<link rel="stylesheet" href="css/app-desktop.css?v=27">
+<link rel="stylesheet" href="css/app-base.css?v=28">
+<link rel="stylesheet" href="css/app-desktop.css?v=28">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -96,13 +96,13 @@
   <!-- ── Main column ───────────────────────────────────── -->
   <main class="main">
     <header class="app-header">
-      <div>
-        <h1 class="head-title" id="head-title">New oil change</h1>
-        <p class="head-sub" id="head-sub">Record the service details from your shop invoice.</p>
-      </div>
+      <div class="header-location"><span class="ph ph-squares-four header-section-icon" id="head-icon" aria-hidden="true"></span><h1 class="head-title" id="head-title">New oil change</h1></div>
       <div class="head-right">
         <span class="sync-pill" id="sync-pill"><span class="sync-dot"></span><span id="sync-label">Synced</span></span>
+        <span class="header-separator"></span>
         <span class="header-clock" title="Chicago time"><span class="ph ph-clock"></span><span class="chicago-time" id="chicago-time">--:-- -- CT</span></span>
+        <span class="header-separator"></span>
+        <button type="button" class="header-theme" id="header-theme" aria-label="Switch to dark theme" onclick="setWorkspaceTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')"><span class="ph ph-moon"></span></button>
       </div>
     </header>
 
@@ -120,7 +120,7 @@
             <input type="password" id="l-password" placeholder="Password" autocomplete="current-password" required>
             <button type="submit" class="btn btn-primary"><span class="ph ph-sign-in"></span>Sign in</button>
           </form>
-          <p class="muted">Accounts are created by the administrator.</p>
+          <p class="muted">Agent accounts are created by the administrator. <a class="admin-login-link" href="/admin">Admin sign-in</a></p>
         </div>
       </section>
 
@@ -223,53 +223,53 @@
 
       <!-- ─ Activity ─────────────────────────────────────── -->
       <section class="screen" id="screen-activity">
-        <div class="activity-head"><div><div class="screen-kicker">WORKSPACE LOG</div><h2>Activity</h2><p>See who changed what and when.</p></div><button class="btn activity-refresh" onclick="loadActivity()"><span class="ph ph-arrows-clockwise"></span>Refresh</button></div>
-        <div class="activity-stat-strip">
-          <div><span>TOTAL</span><strong id="activity-total">0</strong></div>
-          <div><span>ADDED</span><strong id="activity-added">0</strong></div>
-          <div><span>EDITED</span><strong id="activity-edited">0</strong></div>
-          <div><span>DELETED</span><strong id="activity-deleted">0</strong></div>
+        <div class="activity-toolbar">
+          <div class="activity-fields">
+            <div class="field activity-query"><label class="field-label" for="activity-unit">Search activity</label><div class="search-input"><span class="ph ph-magnifying-glass"></span><input type="text" id="activity-unit" placeholder="Search unit, user or action" autocomplete="off" oninput="renderActivity()"></div></div>
+            <div class="field"><label class="field-label" for="activity-from-trigger">From</label><input type="hidden" id="activity-from"><button type="button" class="workspace-date" id="activity-from-trigger" data-calendar-target="activity-from" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
+            <div class="field"><label class="field-label" for="activity-to-trigger">To</label><input type="hidden" id="activity-to"><button type="button" class="workspace-date" id="activity-to-trigger" data-calendar-target="activity-to" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
+            <div class="field activity-action-field"><label class="field-label" for="activity-action">Action</label><select id="activity-action" class="workspace-select" onchange="renderActivity()"><option value="all">All actions</option><option value="added">Added</option><option value="edited">Edited</option><option value="deleted">Deleted</option><option value="deleted_all">All records deleted</option></select></div>
+          </div>
+          <div class="activity-tools"><button type="button" class="activity-refresh" onclick="loadActivity()"><span class="ph ph-arrows-clockwise"></span>Refresh</button><button type="button" class="activity-clear" onclick="clearActivityFilters()"><span class="ph ph-arrow-counter-clockwise"></span>Reset filters</button></div>
         </div>
-        <div class="activity-filters card">
-          <div class="activity-filter-search"><span class="ph ph-magnifying-glass"></span><input type="text" id="activity-unit" placeholder="Search unit or activity" oninput="renderActivity()"></div>
-          <select id="activity-action" onchange="renderActivity()"><option value="all">All actions</option><option value="added">Added</option><option value="edited">Edited</option><option value="deleted">Deleted</option></select>
-          <input type="date" id="activity-from" onchange="renderActivity()" aria-label="From date">
-          <input type="date" id="activity-to" onchange="renderActivity()" aria-label="To date">
-          <button type="button" class="activity-clear" onclick="clearActivityFilters()">Clear</button>
-        </div>
-        <div class="activity-list-head"><strong>Recent activity</strong><span>Latest changes first</span></div>
+        <div class="activity-results-head"><div><h2>Recent activity</h2><span id="activity-visible" aria-live="polite">0 events</span></div><div class="search-stat-grid activity-totals"><div><strong id="activity-total">0</strong><span>Total</span></div><div><strong id="activity-added">0</strong><span>Added</span></div><div><strong id="activity-edited">0</strong><span>Edited</span></div><div><strong id="activity-deleted">0</strong><span>Deleted</span></div></div></div>
         <div id="activity-list" class="activity-list"></div>
       </section>
 
       <!-- ─ Settings ──────────────────────────────────────── -->
       <section class="screen" id="screen-settings">
-        <div class="settings-grid">
-          <div class="card">
-            <h2>Profile</h2>
-            <p class="card-sub">The name shown on every record you add.</p>
-            <div class="field" style="margin-bottom:0;">
-              <label class="field-label" for="s-name"><span class="ph ph-user"></span>Your name</label>
-              <input type="text" id="s-name" placeholder="ex. Mihai" onchange="saveName()">
+        <div class="workspace-settings">
+          <section class="workspace-settings-section">
+            <div class="settings-heading"><h2>Profile</h2><p>Manage your personal information.</p></div>
+            <div class="settings-body">
+              <div class="workspace-setting-row"><div><label for="s-name">Display name</label><p>The name shown on new oil change records.</p></div><input type="text" id="s-name" placeholder="Your name" maxlength="80" onchange="saveName()"></div>
+              <div class="workspace-setting-row"><div><span>Username</span></div><strong id="settings-username">—</strong></div>
+              <div class="workspace-setting-row"><div><span>Role</span></div><strong id="settings-role">Agent</strong></div>
             </div>
-          </div>
-          <div class="card">
-            <h2>Account</h2>
-            <p class="card-sub">Session and workspace details.</p>
-            <div class="settings-row"><div class="l">Login</div><div class="r" id="settings-login-method">—</div></div>
-            <div class="settings-row"><div class="l">Your entries</div><div class="r" id="settings-total">0</div></div>
-            <div class="settings-row"><div class="l">Version</div><div class="r" data-build>16</div></div>
-          </div>
-        </div>
-        <div class="settings-foot">
-          <p class="muted small">Data is shared with the whole team — any entry added here appears in the admin panel.</p>
-          <button class="btn" onclick="logout()"><span class="ph ph-sign-out"></span>Logout</button>
+          </section>
+          <section class="workspace-settings-section">
+            <div class="settings-heading"><h2>Appearance</h2><p>Customize this workspace on your device.</p></div>
+            <div class="settings-body">
+              <div class="workspace-setting-row"><div><label for="settings-theme">Color theme</label><p>Light or dark appearance.</p></div><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+              <div class="workspace-setting-row"><div><span>Time zone</span><p>Service dates and activity use Central Time.</p></div><strong>America/Chicago</strong></div>
+            </div>
+          </section>
+          <section class="workspace-settings-section">
+            <div class="settings-heading"><h2>Account &amp; workspace</h2><p>Your sign-in and OILLOG information.</p></div>
+            <div class="settings-body">
+              <div class="workspace-setting-row"><div><span>Sign-in method</span></div><strong id="settings-login-method">—</strong></div>
+              <div class="workspace-setting-row"><div><span>Your entries</span></div><strong id="settings-total">0</strong></div>
+              <div class="workspace-setting-row"><div><span>App version</span></div><strong data-build>28</strong></div>
+              <div class="workspace-setting-row"><div><span>Sign out</span><p>Ends this workspace session only.</p></div><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
+            </div>
+          </section>
         </div>
       </section>
     </div>
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=27"></script>
+<script src="js/app.js?v=28"></script>
 </body>
 </html>
 

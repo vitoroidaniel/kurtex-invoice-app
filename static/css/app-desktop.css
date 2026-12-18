@@ -435,3 +435,60 @@ html[data-theme="dark"] .search-quick button:hover,html[data-theme="dark"] .sear
 html[data-theme="dark"] .workspace-calendar-foot button:last-child{color:#ff8a9c;}
 @media(max-width:1180px){.search-fields{grid-template-columns:1fr 1fr;}.search-key-field{grid-column:auto;}.search-type-field{grid-column:auto;}}
 @media(max-width:580px){.search-fields{grid-template-columns:1fr 1fr;}.search-key-field,.search-type-field{grid-column:1/-1;}.search-stat-grid{width:100%;justify-content:space-around;}.search-stat-grid>div{padding:0 6px;}.edit-record-fields{grid-template-columns:1fr;}.search-quick button{min-width:0;}}
+
+/* Compact workspace chrome and consistent activity/preferences layouts. */
+.app-header{min-height:56px;height:56px;padding:0 26px;gap:12px;flex-shrink:0;background:var(--surface);}
+.header-location{display:flex;align-items:center;gap:10px;min-width:0;}
+.header-section-icon{font-size:19px;color:var(--dim);flex:none;}
+.app-header .head-title{font:600 15px/1.3 var(--fb);letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.head-right{gap:13px;min-width:0;}
+.header-separator{height:18px;width:1px;background:var(--border);}
+.header-clock{font-size:12px;gap:6px;}
+.header-theme{width:30px;height:30px;border:0;border-radius:6px;display:grid;place-items:center;background:transparent;color:var(--dim);font-size:18px;cursor:pointer;}
+.header-theme:hover{background:var(--surface-2);color:var(--white);}
+.header-theme:focus-visible{outline:2px solid var(--red);}
+.content{padding:24px 26px;}
+.admin-login-link{color:var(--red);font-weight:500;display:inline-block;margin-left:4px;}
+.activity-toolbar{padding-bottom:16px;margin-bottom:20px;border-bottom:1px solid var(--border);}
+.activity-fields{display:grid;grid-template-columns:minmax(190px,1.5fr) minmax(135px,1fr) minmax(135px,1fr) minmax(150px,1fr);align-items:end;gap:12px;}
+.activity-fields .field{margin:0;min-width:0;}
+.activity-fields .field-label{font:500 12px/1.4 var(--fb);color:var(--dim);letter-spacing:0;text-transform:none;margin:0 0 7px;}
+.activity-fields .search-input input{background:transparent;border:0;padding:0;min-width:0;box-shadow:none;height:100%;font:400 13px var(--fb);}
+.workspace-select{height:38px;width:100%;border:1px solid var(--border-2);border-radius:7px;padding:0 12px;background:var(--surface);color:var(--white);font:400 13px var(--fb);cursor:pointer;}
+.workspace-select:focus-visible{outline:2px solid var(--red);outline-offset:1px;}
+.activity-tools{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:8px;}
+.activity-tools button,.workspace-signout{height:32px;border:1px solid var(--border);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--surface);color:var(--dim);padding:0 11px;font:500 12px var(--fb);cursor:pointer;}
+.activity-tools .activity-clear{border-color:transparent;background:transparent;}
+.activity-tools button:hover,.workspace-signout:hover{background:var(--red-tint);color:var(--red);}
+.activity-tools button .ph,.workspace-signout .ph{font-size:15px;}
+.activity-results-head{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.activity-results-head h2{margin:0;font:600 15px var(--fb);color:var(--white);}
+.activity-results-head #activity-visible{display:block;font:400 12px var(--fb);color:var(--dim);margin-top:4px;}
+.activity-list{max-height:none;overflow:visible;box-shadow:none;}
+.activity-group{border-radius:8px;margin-bottom:14px;}
+.activity-day{padding:10px 14px;font:600 12px var(--fb);letter-spacing:0;color:var(--dim);}
+.activity-day em{font:400 11px var(--fb);}
+.activity-row{min-height:58px;padding:10px 14px;gap:12px;}
+.activity-icon{width:32px;height:32px;border-radius:7px;font-size:17px;}
+.activity-main strong{font:500 13px/1.45 var(--fb);}
+.activity-main span,.activity-meta span{font:400 12px/1.3 var(--fb);}
+.activity-action{font:500 11px var(--fb);letter-spacing:0;text-transform:none;border-radius:5px;min-width:60px;text-align:center;padding:5px 8px;}
+.activity-empty{border:1px solid var(--border);border-radius:8px;background:var(--surface);}
+.workspace-settings{display:flex;flex-direction:column;gap:0;}
+.workspace-settings-section{display:grid;grid-template-columns:minmax(195px,1fr) minmax(0,2.5fr);gap:28px;padding:22px 0;border-bottom:1px solid var(--border);align-items:start;}
+.workspace-settings-section:first-child{padding-top:0;}
+.workspace-settings-section:last-child{border-bottom:0;}
+.settings-heading h2{margin:4px 0 6px;font:600 15px/1.3 var(--fb);color:var(--white);}
+.settings-heading p,.workspace-setting-row p{margin:0;color:var(--dim);font:400 12px/1.5 var(--fb);}
+.settings-body{border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:hidden;}
+.workspace-setting-row{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:56px;padding:13px 16px;border-bottom:1px solid var(--border);}
+.workspace-setting-row:last-child{border:0;}
+.workspace-setting-row label,.workspace-setting-row>div>span{font:500 13px var(--fb);color:var(--white);display:block;}
+.workspace-setting-row p{margin-top:4px;}
+.workspace-setting-row strong{font:500 13px var(--fb);color:var(--dim);text-align:right;overflow-wrap:anywhere;}
+.workspace-setting-row input[type=text],.workspace-setting-row .workspace-select{height:38px;width:min(240px,45%);font:400 13px var(--fb);padding:0 12px;border:1px solid var(--border-2);border-radius:7px;}
+.workspace-signout{height:38px;color:var(--red);white-space:nowrap;}
+html[data-theme="dark"] .workspace-signout,html[data-theme="dark"] .admin-login-link{color:#ff8a9c;}
+@media(max-width:1180px){.activity-fields{grid-template-columns:1fr 1fr;}.workspace-settings-section{grid-template-columns:minmax(170px,1fr) minmax(0,2.5fr);gap:16px;}}
+@media(max-width:900px){.app-header{padding:0 16px;}.content{padding:18px 16px;}.workspace-settings-section{grid-template-columns:1fr;gap:12px;}}
+@media(max-width:580px){.head-right{gap:7px;}.header-clock .ph,.header-separator{display:none;}.workspace-setting-row{gap:10px;}.activity-query,.activity-action-field{grid-column:1/-1;}.activity-totals{width:100%;}}

@@ -1,9 +1,9 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=fs.readFileSync('static/js/app.js','utf8');
-const values={'search-from':{value:''},'search-to':{value:''},'search-unit':{value:''}};
+const values={'search-from':{value:''},'search-to':{value:''},'search-unit':{value:''},'activity-from':{value:'2026-12-05'},'activity-to':{value:'2026-12-10'}};
 const ctx={document:{getElementById:id=>values[id],querySelectorAll:()=>[],addEventListener:()=>{}},window:{addEventListener:()=>{}},Date,Intl,console};
 vm.createContext(ctx);
-vm.runInContext(src.slice(src.indexOf('function chicagoCalendarDate(){'),src.indexOf('function renderSearch(){'))+'\n'+src.slice(src.indexOf('// Desktop date fields share one calendar'),src.indexOf('// ── Init ──')),ctx);
+vm.runInContext(src.slice(src.indexOf('function chicagoCalendarDate(){'),src.indexOf('function renderSearch(){'))+'\n'+src.slice(src.indexOf('// Desktop date fields share one calendar'),src.indexOf('function setWorkspaceTheme(')),ctx);
 vm.runInContext("chicagoCalendarDate=()=>new Date('2026-12-18T00:00:00Z'); function chicagoTodayISO(){return '2026-12-18';} let searchType='all';let entries=[{unit:'198',date:'2026-12-18',type:'T'},{unit:'198',date:'2026-12-15',type:'R'},{unit:'270',date:'2026-12-18',type:'T'}];function renderSearch(){};function setSearchType(t){searchType=t;}",ctx);
 assert.equal(vm.runInContext("searchRange('week').from",ctx),'2026-12-14');
 assert.equal(vm.runInContext("searchRange('yesterday').from",ctx),'2026-12-17');
@@ -12,6 +12,9 @@ assert.equal(vm.runInContext("workspaceMonthDays(new Date('2024-02-01')).days",c
 assert.equal(vm.runInContext("workspaceMonthDays(new Date('2026-12-01')).offset",ctx),1);
 assert.equal(vm.runInContext("workspaceDateAllowed('edit-date','2026-12-19')",ctx),false);
 assert.equal(vm.runInContext("workspaceDateAllowed('edit-date','')",ctx),false);
+assert.equal(vm.runInContext("workspaceDateAllowed('activity-from','2026-12-11')",ctx),false);
+assert.equal(vm.runInContext("workspaceDateAllowed('activity-to','2026-12-04')",ctx),false);
+assert.equal(vm.runInContext("workspaceDateAllowed('activity-to','2026-12-18')",ctx),true);
 vm.runInContext("setSearchRange('today')",ctx);
 assert.equal(values['search-from'].value,'2026-12-18');
 assert.equal(vm.runInContext('getSearchResults().length',ctx),2);
@@ -23,7 +26,7 @@ assert.equal(vm.runInContext('getSearchResults().length',ctx),0);
 vm.runInContext('clearSearch()',ctx);
 assert.equal(vm.runInContext('getSearchResults().length',ctx),3);
 const html=fs.readFileSync('static/pages/app-desktop.html','utf8');
-for (const id of ['search-from','search-to','edit-date']){
+for (const id of ['search-from','search-to','edit-date','activity-from','activity-to']){
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
   assert.ok(html.includes('data-calendar-target="'+id+'"'));
 }

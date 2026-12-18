@@ -14,10 +14,30 @@ import pyotp
 import qrcode
 from cryptography.fernet import Fernet
 from flask import g, jsonify, request, session
+from flask.sessions import SecureCookieSessionInterface
 from werkzeug.security import generate_password_hash, check_password_hash
 
 ADMIN = {"developer", "super_admin"}
 DAY = 86400
+
+def realm():
+    return "admin" if request.path == "/admin" or request.path.startswith("/admin/") else "app"
+
+def realm_route():
+    return request.path[6:] if request.path.startswith("/admin/") else request.path
+
+def allowed_role(user, scope):
+    role = user.get("role", "agent")
+    return role in ADMIN if scope == "admin" else role == "agent"
+
+class RealmSessionInterface(SecureCookieSessionInterface):
+    """Separate signed cookies; admin cookies are sent only under /admin."""
+    def get_cookie_name(self, app):
+        return "oillog_admin_session" if realm() == "admin" else super().get_cookie_name(app)
+
+    def get_cookie_path(self, app):
+        return "/admin" if realm() == "admin" else super().get_cookie_path(app)
+
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
@@ -62,6 +82,7 @@ def valid_password(value):
     return isinstance(value, str) and 12 <= len(value) <= 256
 
 def install(app, directory, load_users, save_users):
+    app.session_interface = RealmSessionInterface()
     statefile = directory / "security_state.json"
     cipher = Fernet(base64.urlsafe_b64encode(hashlib.sha256(("totp:" + app.secret_key).encode()).digest()))
     dummy = hash_password(secrets.token_hex(20))
@@ -91,7 +112,8 @@ def install(app, directory, load_users, save_users):
                 return error("invalid_origin", 403)
             if request.headers.get("Sec-Fetch-Site") == "cross-site":
                 return error("invalid_origin", 403)
-        if not (request.path.startswith(("/auth/", "/api/")) or request.path in ("/admin", "/logout", "/admin-login")):
+        path = realm_route()
+        if not (path.startswith(("/auth/", "/api/")) or path in ("/admin", "/logout", "/admin-login")):
             return
         g.security_lock = open(directory / ".security-lock", "a")
         fcntl.flock(g.security_lock, fcntl.LOCK_EX)
@@ -112,7 +134,10 @@ def install(app, directory, load_users, save_users):
         sid = session.get("sid", "")
         record = g.security["sessions"].get(digest(sid)) if sid else None
         user = load_users().get(record["username"]) if record else None
-        if not user or record["fingerprint"] != fingerprint(user):
+        # Existing ordinary user sessions survive the upgrade. Unscoped old
+        # administrator sessions never authenticate to either new realm.
+        if (not user or record.get("pending") or record.get("realm", "app") != realm()
+                or not allowed_role(user, realm()) or record["fingerprint"] != fingerprint(user)):
             session.pop("user", None)
             session.pop("sid", None)
         else:
@@ -133,7 +158,7 @@ def install(app, directory, load_users, save_users):
 
     @app.after_request
     def no_cache(response):
-        if request.path.startswith(("/auth/", "/api/")) or request.path in ("/admin", "/admin-login", "/logout"):
+        if realm_route().startswith(("/auth/", "/api/")) or request.path in ("/admin", "/admin-login", "/logout", "/admin/logout"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -152,6 +177,8 @@ def install(app, directory, load_users, save_users):
         return request.remote_addr or "unknown"
 
     def issue(username, user, remember=False):
+        if not allowed_role(user, realm()):
+            return error("forbidden_role", 403)
         old = session.get("sid")
         if old:
             g.security["sessions"].pop(digest(old), None)
@@ -159,7 +186,7 @@ def install(app, directory, load_users, save_users):
         sid = secrets.token_urlsafe(32)
         now = int(time.time())
         g.security["sessions"][digest(sid)] = {"username": username, "fingerprint": fingerprint(user),
-            "created": now, "expires": now + (30 * DAY if remember else 12 * 3600),
+            "realm": realm(), "created": now, "expires": now + (30 * DAY if remember else 12 * 3600),
             "device": request.user_agent.string[:160]}
         session["sid"] = sid
         session.permanent = bool(remember)
@@ -192,7 +219,6 @@ def install(app, directory, load_users, save_users):
         return False
 
     @app.post("/auth/password")
-    @app.post("/auth/password-admin")
     def password_login():
         data = body()
         username = str(data.get("username") or "").strip().lower()[:128]
@@ -203,7 +229,7 @@ def install(app, directory, load_users, save_users):
         user = users.get(username)
         if not verify_password(password, user.get("password_hash", "") if user else dummy) or not user:
             return error("invalid_credentials", 401)
-        if request.path.endswith("-admin") and user.get("role") not in ADMIN:
+        if not allowed_role(user, realm()):
             return error("forbidden_role", 403)
         g.security["attempts"].pop(digest("password-user:" + username), None)
         if not user.get("password_hash", "").startswith("scrypt:"):
@@ -214,7 +240,7 @@ def install(app, directory, load_users, save_users):
             nonce = secrets.token_urlsafe(32)
             session["pending"] = nonce
             g.security["sessions"][digest(nonce)] = {"username": username, "fingerprint": fingerprint(user),
-                "expires": time.time()+300, "pending": True, "remember": data.get("remember") is True}
+                "realm": realm(), "expires": time.time()+300, "pending": True, "remember": data.get("remember") is True}
             save()
             return jsonify(ok=True, mfa_required=True)
         return issue(username, user, data.get("remember") is True)
@@ -223,14 +249,14 @@ def install(app, directory, load_users, save_users):
     def verify_mfa():
         nonce = session.get("pending", "")
         record = g.security["sessions"].get(digest(nonce), {})
-        if not record.get("pending"):
+        if not record.get("pending") or record.get("realm") != realm():
             return error("challenge_expired", 401)
         username = record["username"]
         if limited("mfa:" + username):
             return error("rate_limited", 429)
         users = load_users()
         user = users.get(username)
-        if not user or fingerprint(user) != record["fingerprint"] or not check_factor(user, body().get("code")):
+        if not user or not allowed_role(user, realm()) or fingerprint(user) != record["fingerprint"] or not check_factor(user, body().get("code")):
             return error("invalid_code", 401)
         save_users(users)
         del g.security["sessions"][digest(nonce)]
@@ -241,6 +267,18 @@ def install(app, directory, load_users, save_users):
         users = load_users()
         return username, users, users.get(username)
 
+    @app.post("/auth/profile")
+    def profile():
+        username, users, user = current()
+        if not user:
+            return error("unauthorized", 401)
+        name = body().get("name")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+            return error("invalid_name")
+        user["name"] = name.strip()
+        save_users(users)
+        return jsonify(ok=True)
+
     @app.get("/auth/security")
     def details():
         username, _, user = current()
@@ -248,7 +286,7 @@ def install(app, directory, load_users, save_users):
             return error("unauthorized", 401)
         sid = digest(session["sid"])
         sessions = [{"id": key, "current": key == sid, "created": row["created"], "expires": row["expires"], "device": row["device"]}
-                    for key, row in g.security["sessions"].items() if row["username"] == username and not row.get("pending")]
+                    for key, row in g.security["sessions"].items() if row["username"] == username and row.get("realm", "app") == realm() and not row.get("pending")]
         return jsonify(username=username, enabled=bool(user.get("totp")), recovery_remaining=len(user.get("recovery_codes", [])), sessions=sessions)
 
     @app.post("/auth/security/enroll")
@@ -318,7 +356,7 @@ def install(app, directory, load_users, save_users):
         if not isinstance(key, str):
             return error("invalid_session")
         target = g.security["sessions"].get(key)
-        if target and target["username"] == username:
+        if target and target["username"] == username and target.get("realm", "app") == realm():
             del g.security["sessions"][key]
             save()
         if digest(session["sid"]) == key:
@@ -327,6 +365,8 @@ def install(app, directory, load_users, save_users):
 
     @app.post("/auth/recovery")
     def recover():
+        if realm() != "admin":
+            return error("forbidden_role", 403)
         data = body()
         token = data.get("key")
         expected = os.getenv("OILLOG_RECOVERY_HASH", "")

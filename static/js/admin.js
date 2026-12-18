@@ -63,7 +63,7 @@ async function api(method, path, body){
   opts.cache = 'no-store';
   if(method === 'GET' && path === '/auth/status') path += '?fresh=' + Date.now() + '-' + Math.random().toString(36).slice(2);
   if(body) opts.body = JSON.stringify(body);
-  const res = await fetch(API_BASE + path, opts);
+  const res = await fetch(API_BASE + "/admin" + path, opts);
   const data = await res.json();
   if(!res.ok) throw new Error(data.error || 'API error');
   return data;
@@ -728,7 +728,7 @@ async function confirmExport(){
     if(status.ok && status.user) {
       const su = status.user;
       if(su.role !== 'developer' && su.role !== 'super_admin') {
-        await fetch('/logout', {method:'POST'}).catch(()=>{});
+        await fetch('/admin/logout', {method:'POST'}).catch(()=>{});
         window.location.href = '/admin-login?error=forbidden_role';
         return;
       }
