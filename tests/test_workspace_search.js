@@ -72,4 +72,36 @@ assert.equal(values['search-type-select'].value,'all');
 assert.equal(values['search-type-select'].synced,'all');
 
 
+// Activity uses the same filter and date controls, preserving the mobile list.
+const activity=html.slice(html.indexOf('id="screen-activity"'),html.indexOf('<!-- ─ Settings'));
+assert.ok(activity.includes('records-toolbar activity-records-toolbar'));
+assert.equal((activity.match(/data-activity-action=/g)||[]).length,5);
+assert.equal((activity.match(/data-activity-range=/g)||[]).length,4);
+Object.assign(values,{'activity-unit':{value:''},'activity-from':{value:''},'activity-to':{value:''},'activity-action':{value:'all'},'activity-list':{innerHTML:''},'activity-total':{},'activity-added':{},'activity-edited':{},'activity-deleted':{},'activity-visible':{}});
+vm.runInContext(src.slice(src.indexOf('function escapeHtml(s)'),src.indexOf('function escapeHtml(s)')+src.slice(src.indexOf('function escapeHtml(s)')).indexOf('\n'))+'\n'+src.slice(src.indexOf('function activityDateISO(ts)'),src.indexOf('function buildListText(list)')),ctx);
+vm.runInContext("function isDesktop(){return true}; let activityEntries=[{action:'added',description:'Added unit <script>',unit:'198',user:'Alice',timestamp:Date.parse('2026-12-18T12:00:00Z')},{action:'edited',description:'Changed reading',unit:'270',user:'Bob',timestamp:Date.parse('2026-12-18T13:00:00Z')},{action:'deleted_all',description:'Wiped all oil change records',user:'Alice',timestamp:Date.parse('2026-12-17T12:00:00Z')},{action:'deleted',description:'Removed unit',unit:'100',user:'Bob',timestamp:Date.parse('2026-12-16T12:00:00Z')}];renderActivity();",ctx);
+assert.equal(values['activity-total'].textContent,4);
+assert.equal(values['activity-deleted'].textContent,2);
+assert.ok(values['activity-list'].innerHTML.includes('activity-data'));
+assert.ok(values['activity-list'].innerHTML.includes('&'+'lt;script'+'&'+'gt;'));
+assert.ok(!values['activity-list'].innerHTML.includes('<script>'));
+vm.runInContext("setActivityAction('edited')",ctx);
+assert.equal(values['activity-total'].textContent,1);
+assert.equal(values['activity-edited'].textContent,1);
+vm.runInContext("clearActivityFilters();setActivityRange('today')",ctx);
+assert.equal(values['activity-from'].value,'2026-12-18');
+assert.equal(values['activity-total'].textContent,2);
+values['activity-unit'].value='Alice';
+vm.runInContext('renderActivity()',ctx);
+assert.equal(values['activity-total'].textContent,1);
+vm.runInContext("clearActivityFilters();setActivityAction('deleted_all')",ctx);
+assert.equal(values['activity-total'].textContent,1);
+assert.ok(values['activity-list'].innerHTML.includes('Bulk deletion'));
+vm.runInContext("clearActivityFilters();setActivityAction('deleted');isDesktop=()=>false;renderActivity()",ctx);
+assert.equal(values['activity-total'].textContent,2);
+assert.ok(values['activity-list'].innerHTML.includes('activity-group'));
+vm.runInContext('clearActivityFilters()',ctx);
+assert.equal(values['activity-action'].value,'all');
+assert.equal(values['activity-total'].textContent,4);
+console.log('Activity: action, date, ownership search, safe table rendering and mobile fallback passed');
 console.log('Merged records: date presets, month lengths, constraints, filtering and reset passed');

@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '34';
+const APP_BUILD = '35';
 
 let user = null;
 let entries = [];
@@ -60,7 +60,7 @@ function toast(msg){
   t.textContent = msg; t.classList.add('show');
   clearTimeout(window._t); window._t = setTimeout(()=>t.classList.remove('show'), 2200);
 }
-function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c])); }
+function escapeHtml(s){return String(s??'').replace(/[&<>"']/g,c=>'&'+({'&':'amp;','<':'lt;','>':'gt;','"':'quot;',"'":'#39;'}[c]));}
 
 // ── Offline-first storage ─────────────────────────────────────────────────
 function userCacheKey(){ return OFFLINE_CACHE_PREFIX + (user?.id || user?.username || 'guest'); }
@@ -685,35 +685,70 @@ function activityDayLabel(iso){
   if(diff===1)return 'Yesterday';
   return new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(iso+'T00:00:00Z'));
 }
-function clearActivityFilters(){
-  ['activity-unit','activity-from','activity-to'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
-  const action=document.getElementById('activity-action'); if(action)action.value='all';
+function setActivityAction(action){
+  const el=document.getElementById('activity-action');
+  if(el)el.value=action;
   renderActivity();
 }
-function activityActionLabel(action){ return action==='added'?'Added':action==='edited'?'Edited':action==='deleted'||action==='deleted_all'?'Deleted':'Activity'; }
-function renderActivity(){
-  updateWorkspaceDateLabels();
-  syncWorkspaceSelect(document.getElementById('activity-action'));
-  const box=document.getElementById('activity-list'); if(!box)return;
+function setActivityRange(kind){
+  const {from,to}=searchRange(kind);
+  document.getElementById('activity-from').value=from;
+  document.getElementById('activity-to').value=to;
+  renderActivity();
+}
+function clearActivityFilters(){
+  ['activity-unit','activity-from','activity-to'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  setActivityAction('all');
+}
+function activityActionLabel(action){return action==='added'?'Added':action==='edited'?'Edited':action==='deleted'?'Deleted':action==='deleted_all'?'Bulk deletion':'Activity';}
+function activityActionIcon(action){return action==='added'?'plus':action==='edited'?'pencil-simple':action==='deleted'||action==='deleted_all'?'trash':'clock-counter-clockwise';}
+function getActivityResults(){
   const q=(document.getElementById('activity-unit')?.value||'').trim().toLowerCase();
   const action=document.getElementById('activity-action')?.value||'all';
   const from=document.getElementById('activity-from')?.value||'';
   const to=document.getElementById('activity-to')?.value||'';
-  const counts={total:activityEntries.length,added:0,edited:0,deleted:0};
-  activityEntries.forEach(a=>{if(a.action==='deleted_all')counts.deleted++;else if(counts[a.action]!==undefined)counts[a.action]++;});
-  ['total','added','edited','deleted'].forEach(k=>{const el=document.getElementById('activity-'+k);if(el)el.textContent=counts[k];});
-  const rows=activityEntries.filter(a=>{
+  return activityEntries.filter(a=>{
     const day=activityDateISO(a.timestamp);
-    return (!q||String(a.unit||'').toLowerCase().includes(q)||String(a.description||'').toLowerCase().includes(q)||String(a.user||'').toLowerCase().includes(q)) &&
-      (action==='all'||a.action===action) && (!from||day>=from) && (!to||day<=to);
+    return (!q||[a.unit,a.description,a.user,activityActionLabel(a.action)].some(value=>String(value||'').toLowerCase().includes(q))) &&
+      (action==='all'||a.action===action||(!isDesktop()&&action==='deleted'&&a.action==='deleted_all')) &&
+      (!from||day>=from)&&(!to||day<=to);
   }).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+}
+function renderActivityTable(box,rows){
+  box.innerHTML=`<div class="table-wrap"><table class="data activity-data" aria-label="Activity log"><thead><tr>
+    <th>Date and time</th><th>Action</th><th>Unit</th><th>Details</th><th>User</th>
+    </tr></thead><tbody>${rows.map(a=>{
+      const unit=String(a.unit||'');
+      const action=a.action==='deleted_all'?'deleted':a.action;
+      const style=['added','edited','deleted'].includes(action)?action:'other';
+      return `<tr><td class="dim activity-time-cell">${escapeHtml(formatActivityTime(a.timestamp))}</td>
+        <td><span class="activity-table-action action-${style}"><span class="ph ph-${activityActionIcon(a.action)}" aria-hidden="true"></span>${escapeHtml(activityActionLabel(a.action))}</span></td>
+        <td>${unit?`<button class="unit-history-link table-unit-link" type="button" data-unit="${escapeHtml(unit)}" onclick="showUnitHistory(this.dataset.unit)">#${escapeHtml(unit)}</button>`:'—'}</td>
+        <td class="activity-details-cell">${escapeHtml(a.description||activityActionLabel(a.action))}</td>
+        <td class="dim activity-user-cell">${escapeHtml(a.user||'Unknown')}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
+}
+function renderActivity(){
+  updateWorkspaceDateLabels();
+  const action=document.getElementById('activity-action')?.value||'all';
+  syncWorkspaceSelect(document.getElementById('activity-action'));
+  document.querySelectorAll('[data-activity-action]').forEach(btn=>{
+    const active=btn.dataset.activityAction===action;
+    btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));
+  });
+  const box=document.getElementById('activity-list'); if(!box)return;
+  const rows=getActivityResults();
+  const counts={total:rows.length,added:0,edited:0,deleted:0};
+  rows.forEach(a=>{if(a.action==='deleted_all')counts.deleted++;else if(['added','edited','deleted'].includes(a.action))counts[a.action]++;});
+  ['total','added','edited','deleted'].forEach(k=>{const el=document.getElementById('activity-'+k);if(el)el.textContent=counts[k];});
   const visible=document.getElementById('activity-visible');
-  if(visible)visible.textContent=rows.length+' '+(rows.length===1?'event':'events');
+  if(visible)visible.textContent=rows.length+' '+(rows.length===1?'event':'events')+(activityEntries.length>=500?' · latest 500 available':'');
   if(!rows.length){box.innerHTML='<div class="table-empty activity-empty"><span class="ph ph-clock-counter-clockwise"></span><p>No activity found</p><small>Try changing your filters.</small></div>';return;}
+  if(isDesktop()){renderActivityTable(box,rows);return;}
   const groups=[];
   rows.forEach(a=>{const day=activityDateISO(a.timestamp);let g=groups.find(x=>x.day===day);if(!g){g={day,rows:[]};groups.push(g);}g.rows.push(a);});
   box.innerHTML=groups.map(g=>`<section class="activity-group"><div class="activity-day"><span>${activityDayLabel(g.day)}</span><em>${g.rows.length} ${g.rows.length===1?'event':'events'}</em></div>${g.rows.map(a=>{
-    const icon=a.action==='added'?'plus':a.action==='edited'?'pencil-simple':'trash';
+    const icon=activityActionIcon(a.action);
     const title=escapeHtml(a.description||activityActionLabel(a.action));
     const user=escapeHtml(a.user||'Unknown');
     return `<div class="activity-row"><div class="activity-icon action-${escapeHtml(a.action)}"><span class="ph ph-${icon}"></span></div><div class="activity-main"><strong>${title}</strong><div class="activity-meta"><span>${user}</span><span>${formatActivityTime(a.timestamp)}</span></div></div><span class="activity-action action-${escapeHtml(a.action)}">${escapeHtml(activityActionLabel(a.action))}</span></div>`;
@@ -854,14 +889,16 @@ function updateWorkspaceDateLabels(){
     const label=btn.querySelector('[data-calendar-label]');
     label.textContent=value?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):btn.dataset.placeholder;
     label.classList.toggle('is-placeholder',!value);
-    if(btn.id==='search-from-trigger'||btn.id==='search-to-trigger')btn.setAttribute('aria-label',value?btn.dataset.placeholder+': '+label.textContent:btn.dataset.placeholder);
+    if(['search-from-trigger','search-to-trigger','activity-from-trigger','activity-to-trigger'].includes(btn.id))btn.setAttribute('aria-label',value?btn.dataset.placeholder+': '+label.textContent:btn.dataset.placeholder);
   });
-  const from=document.getElementById('search-from')?.value||'',to=document.getElementById('search-to')?.value||'';
-  document.querySelectorAll('[data-search-range]').forEach(btn=>{
-    const range=searchRange(btn.dataset.searchRange);
-    const active=from===range.from&&to===range.to;
-    btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));
-  });
+  for(const group of ['search','activity']){
+    const from=document.getElementById(group+'-from')?.value||'',to=document.getElementById(group+'-to')?.value||'';
+    document.querySelectorAll('[data-'+group+'-range]').forEach(btn=>{
+      const range=searchRange(btn.getAttribute('data-'+group+'-range'));
+      const active=from===range.from&&to===range.to;
+      btn.classList.toggle('active',active);btn.setAttribute('aria-pressed',String(active));
+    });
+  }
 }
 function workspaceDateAllowed(id,value){
   if(!value)return id!=='edit-date'&&id!=='f-date';

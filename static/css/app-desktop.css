@@ -578,8 +578,8 @@ html[data-theme="dark"] .side-navbtn.active:not(.side-create){color:var(--white)
 
 
 /* Records: ownership tabs and quiet date shortcuts above a single filter bar. */
-#screen-list.active{height:auto;overflow:visible;min-height:0;}
-#screen-list .records-toolbar{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--border);}
+#screen-list.active,#screen-activity.active{height:auto;overflow:visible;min-height:0;}
+#screen-list .records-toolbar,#screen-activity .records-toolbar{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--border);}
 .records-toolbar-top{display:flex;align-items:stretch;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--border);margin-bottom:14px;}
 .record-tabs,.record-presets{display:flex;align-items:center;gap:4px;flex-wrap:wrap;}
 .record-tabs button,.record-presets button,.record-reset{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;cursor:pointer;font:500 13px var(--fb);color:var(--dim);background:transparent;border:0;box-shadow:none;}
@@ -614,10 +614,30 @@ html[data-theme="dark"] .side-navbtn.active:not(.side-create){color:var(--white)
 .record-reset:hover{background:var(--surface-2);}
 .record-tabs button:focus-visible,.record-presets button:focus-visible,.record-reset:focus-visible{outline:2px solid var(--focus-border);outline-offset:1px;}
 .record-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-#screen-list .search-results-head{margin-bottom:12px;}
+#screen-list .search-results-head,#screen-activity .search-results-head{margin-bottom:12px;}
 @media(max-width:1050px){.record-filter-line .record-unit-search{max-width:none;}.record-date-range{flex:1 1 280px;max-width:none;}.record-reset{margin-left:0;}}
 @media(max-width:760px){.records-toolbar-top{gap:4px;}.record-presets{padding-top:0;}.record-date-range{min-width:245px;}.record-type-select{flex:1 1 145px;}.record-filter-line .record-unit-search{min-width:145px;}.record-reset{margin-left:auto;}}
 @media(max-width:520px){.record-date-range{flex-basis:100%;min-width:0;}.record-presets button{padding:0 6px;}.record-tabs button{padding-right:8px;}}
+
+/* Activity uses the same toolbar and table surface as Records. */
+#screen-activity .activity-filter-actions{display:flex;align-items:center;gap:4px;margin-left:auto;}
+#screen-activity .activity-filter-actions .record-reset{margin:0;}
+#screen-activity .activity-results-head #activity-visible{display:block;margin-top:4px;}
+#screen-activity #activity-list{max-height:none;overflow:visible;border:0;background:transparent;box-shadow:none;}
+#screen-activity .table-wrap{box-shadow:none;overflow-x:auto;}
+#screen-activity .activity-data{min-width:650px;font-size:13px;}
+#screen-activity .activity-data th{font:500 12px var(--fb);padding:12px 14px;letter-spacing:0;text-transform:none;}
+#screen-activity .activity-data td{padding:12px 14px;vertical-align:middle;}
+.activity-time-cell,.activity-user-cell{white-space:nowrap;}
+.activity-time-cell{font-variant-numeric:tabular-nums;}
+.activity-details-cell{width:100%;line-height:1.5;overflow-wrap:anywhere;}
+.activity-table-action{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font:500 12px var(--fb);color:var(--dim);}
+.activity-table-action .ph{font-size:16px;}
+.activity-table-action.action-added .ph{color:var(--green);}
+.activity-table-action.action-edited .ph{color:var(--dim);}
+.activity-table-action.action-deleted .ph{color:var(--red);}
+html[data-theme="dark"] .activity-table-action.action-deleted .ph{color:#ff8a9c;}
+@media(max-width:760px){#screen-activity .activity-filter-actions{margin-left:0;}.activity-user-cell{white-space:normal;}}
 
 /* Settings: two uncluttered sections, no nested cards or duplicated headings. */
 #screen-settings .settings-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;max-width:1080px;padding:6px 0 0;}

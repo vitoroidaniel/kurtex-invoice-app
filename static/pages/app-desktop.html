@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=34">
-<link rel="stylesheet" href="css/app-desktop.css?v=34">
+<link rel="stylesheet" href="css/app-base.css?v=35">
+<link rel="stylesheet" href="css/app-desktop.css?v=35">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -187,16 +187,38 @@
 
       <!-- ─ Activity ─────────────────────────────────────── -->
       <section class="screen" id="screen-activity">
-        <div class="activity-toolbar">
-          <div class="activity-fields">
-            <div class="field activity-query"><label class="field-label" for="activity-unit">Search activity</label><div class="search-input"><span class="ph ph-magnifying-glass"></span><input type="text" id="activity-unit" placeholder="Search unit, user or action" autocomplete="off" oninput="renderActivity()"></div></div>
-            <div class="field"><label class="field-label" for="activity-from-trigger">From</label><input type="hidden" id="activity-from"><button type="button" class="workspace-date" id="activity-from-trigger" data-calendar-target="activity-from" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
-            <div class="field"><label class="field-label" for="activity-to-trigger">To</label><input type="hidden" id="activity-to"><button type="button" class="workspace-date" id="activity-to-trigger" data-calendar-target="activity-to" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
-            <div class="field activity-action-field"><label class="field-label" for="activity-action">Action</label><select id="activity-action" class="workspace-select" onchange="renderActivity()"><option value="all">All actions</option><option value="added">Added</option><option value="edited">Edited</option><option value="deleted">Deleted</option><option value="deleted_all">All records deleted</option></select></div>
+        <div class="search-panel records-toolbar activity-records-toolbar">
+          <div class="records-toolbar-top">
+            <div class="record-tabs" role="group" aria-label="Activity action">
+              <button type="button" data-activity-action="all" class="active" aria-pressed="true" onclick="setActivityAction('all')">All activity</button>
+              <button type="button" data-activity-action="added" aria-pressed="false" onclick="setActivityAction('added')">Added</button>
+              <button type="button" data-activity-action="edited" aria-pressed="false" onclick="setActivityAction('edited')">Edited</button>
+              <button type="button" data-activity-action="deleted" aria-pressed="false" onclick="setActivityAction('deleted')">Deleted</button>
+              <button type="button" data-activity-action="deleted_all" aria-pressed="false" onclick="setActivityAction('deleted_all')">Bulk deletions</button>
+            </div>
+            <div class="record-presets" role="group" aria-label="Quick activity date filters">
+              <button type="button" data-activity-range="today" aria-pressed="false" onclick="setActivityRange('today')">Today</button>
+              <button type="button" data-activity-range="yesterday" aria-pressed="false" onclick="setActivityRange('yesterday')">Yesterday</button>
+              <button type="button" data-activity-range="week" aria-pressed="false" onclick="setActivityRange('week')">This week</button>
+              <button type="button" data-activity-range="month" aria-pressed="false" onclick="setActivityRange('month')">This month</button>
+            </div>
           </div>
-          <div class="activity-tools"><button type="button" class="activity-refresh" onclick="loadActivity()"><span class="ph ph-arrows-clockwise"></span>Refresh</button><button type="button" class="activity-clear" onclick="clearActivityFilters()"><span class="ph ph-arrow-counter-clockwise"></span>Reset filters</button></div>
+          <div class="record-filter-line">
+            <div class="record-unit-search search-input"><span class="ph ph-magnifying-glass" aria-hidden="true"></span><input type="text" id="activity-unit" aria-label="Search activity" placeholder="Search unit, user or action" autocomplete="off" oninput="renderActivity()"></div>
+            <div class="record-date-range" role="group" aria-label="Activity date range">
+              <span class="ph ph-calendar-blank" aria-hidden="true"></span>
+              <input type="hidden" id="activity-from"><button type="button" class="workspace-date" id="activity-from-trigger" aria-label="From date" data-calendar-target="activity-from" data-placeholder="From date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span data-calendar-label>From date</span></button>
+              <span class="ph ph-arrow-right" aria-hidden="true"></span>
+              <input type="hidden" id="activity-to"><button type="button" class="workspace-date" id="activity-to-trigger" aria-label="To date" data-calendar-target="activity-to" data-placeholder="To date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span data-calendar-label>To date</span><span class="ph ph-caret-down" aria-hidden="true"></span></button>
+            </div>
+            <input type="hidden" id="activity-action" value="all">
+            <div class="activity-filter-actions">
+              <button type="button" class="record-reset activity-refresh" onclick="loadActivity()" title="Refresh activity"><span class="ph ph-arrows-clockwise" aria-hidden="true"></span>Refresh</button>
+              <button type="button" class="record-reset activity-clear" onclick="clearActivityFilters()" title="Reset all filters"><span class="ph ph-arrow-counter-clockwise" aria-hidden="true"></span>Reset</button>
+            </div>
+          </div>
         </div>
-        <div class="activity-results-head"><div><h2>Recent activity</h2><span id="activity-visible" aria-live="polite">0 events</span></div><div class="search-stat-grid activity-totals"><div><strong id="activity-total">0</strong><span>Total</span></div><div><strong id="activity-added">0</strong><span>Added</span></div><div><strong id="activity-edited">0</strong><span>Edited</span></div><div><strong id="activity-deleted">0</strong><span>Deleted</span></div></div></div>
+        <div class="search-results-head activity-results-head"><div><strong>Activity log</strong><span id="activity-visible" aria-live="polite">0 events</span></div><div class="search-stat-grid activity-totals" aria-label="Filtered activity totals"><div><strong id="activity-total">0</strong><span>Events</span></div><div><strong id="activity-added">0</strong><span>Added</span></div><div><strong id="activity-edited">0</strong><span>Edited</span></div><div><strong id="activity-deleted">0</strong><span>Deleted</span></div></div></div>
         <div id="activity-list" class="activity-list"></div>
       </section>
 
@@ -215,7 +237,7 @@
             <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
             <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
             <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-            <div class="settings-line"><span>App version</span><strong data-build>34</strong></div>
+            <div class="settings-line"><span>App version</span><strong data-build>35</strong></div>
             <div class="settings-line settings-signout-row"><span>Session</span><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
           </section>
         </div>
@@ -224,7 +246,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=34"></script>
+<script src="js/app.js?v=35"></script>
 </body>
 </html>
 
