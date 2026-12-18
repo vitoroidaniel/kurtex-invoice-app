@@ -17,7 +17,15 @@ from storage.user_store import get_user
 
 logger = logging.getLogger(__name__)
 app = Flask(__name__)
-app.secret_key = os.getenv("OILLOG_SECRET", "oillog-secret-change-me")
+_app_secret = os.getenv("OILLOG_SECRET")
+if not _app_secret:
+    _app_secret = secrets.token_hex(32)
+    logger.warning(
+        "OILLOG_SECRET is not set — using a random per-restart signing key. "
+        "Existing sessions will be invalidated on each deploy. "
+        "Set OILLOG_SECRET in your Railway env vars to keep sessions stable."
+    )
+app.secret_key = _app_secret
 
 # Configure session cookies for cross-site compatibility (Telegram OAuth)
 app.config['SESSION_COOKIE_SECURE'] = True
@@ -46,7 +54,9 @@ BOT_ID = os.getenv("BOT_ID", "")  # Bot ID (numeric) — set in Railway env
 # Build stamp — bump this with every release. It is exposed at /api/version and
 # echoed by the front-end, so a stale deployment or a stuck service-worker cache
 # is instantly visible instead of silently serving an old layout.
-APP_BUILD = "21"
+# Must match the build baked into static/js/app.js (?v=N) and the service worker
+# (oillog-vN), otherwise the client wipes its cache and reloads on every load.
+APP_BUILD = "23"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
@@ -119,7 +129,12 @@ def _read_json(name):
 
 def _write_json(name, data):
     p = DATA_DIR / name
-    p.write_text(json.dumps(data, ensure_ascii=False, default=str), encoding="utf-8")
+    tmp = p.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(data, ensure_ascii=False, default=str), encoding="utf-8")
+        tmp.replace(p)
+    except Exception as e:
+        logger.error(f"Failed to write {name}: {e}")
 
 def load_entries():
     return _read_json("entries.json")
@@ -557,6 +572,7 @@ def api_delete_entry(entry_id):
 def api_delete_all_entries():
     """Wipe ALL oil change records (admin roles only)."""
     save_entries([])
+    log_activity("deleted_all", "Wiped all oil change records")
     return jsonify({"ok": True})
 
 @app.route("/api/units/<path:unit_key>", methods=["POST"])
@@ -658,4 +674,5 @@ def health():
 
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8080))
-    app.run(host="0.0.0.0", port=port, debug=True)
+    debug = os.getenv("FLASK_DEBUG", "").lower() in ("1", "true", "yes", "on")
+    app.run(host="0.0.0.0", port=port, debug=debug)

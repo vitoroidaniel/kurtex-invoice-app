@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Local data / secrets (OILLOG keeps its JSON stores on the Railway volume)
+data/
+.env
+*.local.json
+
+# OS
+.DS_Store
