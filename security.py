@@ -120,6 +120,10 @@ def install(app, directory, load_users, save_users):
             session["user"] = {"id": username, "username": username, "first_name": user.get("name", username),
                                "role": user.get("role", "agent"), "method": "password", "photo_url": "",
                                "auth_date": str(record["created"])}
+        # Session validation is request-local. An old in-flight status request
+        # must never overwrite a newer login cookie or delete it on arrival.
+        # Explicit login, logout, MFA and password-change handlers still write.
+        session.modified = False
 
     @app.teardown_request
     def release(exc):
@@ -129,7 +133,7 @@ def install(app, directory, load_users, save_users):
 
     @app.after_request
     def no_cache(response):
-        if request.path.startswith("/auth/") or request.path in ("/admin", "/admin-login", "/logout"):
+        if request.path.startswith(("/auth/", "/api/")) or request.path in ("/admin", "/admin-login", "/logout"):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -366,3 +370,4 @@ def install(app, directory, load_users, save_users):
         return jsonify(ok=True)
 
     return issue
+

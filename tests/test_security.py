@@ -59,6 +59,20 @@ class AuthTest(unittest.TestCase):
         self.post("/auth/password-admin",username="owner",password="NewTestPassword123")
         self.assertEqual(self.post("/auth/mfa",code=codes[0]).status_code,401)
         self.assertEqual(self.post("/auth/mfa",code=codes[1]).status_code,200)
+    def test_admin_status_no_stale_cookie(self):
+        self.assertFalse(self.client.get("/auth/status").json["ok"])
+        r = self.post("/auth/password-admin",username="owner",password="oldpassword")
+        self.assertEqual(r.status_code,200)
+        for path in ("/admin","/auth/status","/auth/status?fresh=123","/api/users"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code,200)
+            self.assertIn("no-store",response.headers["Cache-Control"])
+            self.assertNotIn("Set-Cookie",response.headers)
+            response.close()
+        self.assertTrue(self.client.get("/auth/status").json["ok"])
+        self.post("/logout")
+        self.assertFalse(self.client.get("/auth/status").json["ok"])
+        self.assertEqual(self.client.get("/admin").status_code,302)
     def test_roles_and_limits(self):
         self.assertEqual(self.post("/auth/password-admin",username="agent",password="agentpass").status_code,403)
         self.assertEqual(self.post("/auth/password",username="agent",password="agentpass").status_code,200)
@@ -75,3 +89,4 @@ class AuthTest(unittest.TestCase):
         self.assertEqual(server._load_passwords()["owner"]["role"],"developer")
 if __name__ == "__main__":
     unittest.main()
+

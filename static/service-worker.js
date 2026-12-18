@@ -1,4 +1,4 @@
-const CACHE = 'oillog-v24';
+const CACHE = 'oillog-v25';
 // './' is the app shell: the server picks mobile or desktop from the
 // User-Agent, so whatever gets cached here is already the right layout for
 // this device. The pages are never cached at their /pages/*.html path,
@@ -7,10 +7,10 @@ const CACHE = 'oillog-v24';
 const SHELL = './';
 const ASSETS = [
   './',
-  './css/app-base.css?v=24',
-  './css/app-mobile.css?v=24',
-  './css/app-desktop.css?v=24',
-  './js/app.js?v=24',
+  './css/app-base.css?v=25',
+  './css/app-mobile.css?v=25',
+  './css/app-desktop.css?v=25',
+  './js/app.js?v=25',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -29,7 +29,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('oillog-v') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -54,14 +54,19 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   // API calls and third-party CDNs are never intercepted.
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin) return;
+  // Never intercept session state, private admin navigation, or logout.
+  // A cached anonymous /auth/status response would undo a successful login.
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') ||
+      /^\/(admin(?:-login)?|logout)(?:\/|$)/.test(url.pathname) ||
+      /^\/(?:static\/)?pages\/admin(?:-login)?\.html$/.test(url.pathname)) return;
 
   // ── App shell + code: NETWORK FIRST (falls back to cache when offline) ──
   if (isAppShell(req, url)) {
     e.respondWith(
       fetch(req, { cache: 'no-cache' })
         .then(res => {
-          if (res && res.ok) {
+          if (res && res.ok && !res.redirected) {
             const copy = res.clone();
             caches.open(CACHE).then(c => c.put(req, copy));
           }
@@ -82,7 +87,7 @@ self.addEventListener('fetch', (e) => {
   // ── Icons & other static files: cache first, filled in the background ──
   e.respondWith(
     caches.match(req).then(hit => hit || fetch(req).then(res => {
-      if (res && res.ok) {
+      if (res && res.ok && !res.redirected) {
         const copy = res.clone();
         caches.open(CACHE).then(c => c.put(req, copy));
       }
@@ -90,4 +95,5 @@ self.addEventListener('fetch', (e) => {
     }))
   );
 });
+
 

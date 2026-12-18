@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '24';
+const APP_BUILD = '25';
 
 let user = null;
 let entries = [];
@@ -123,6 +123,8 @@ function installOfflineListeners(){
 async function api(method, path, body){
   const opts = { method, headers: {'Content-Type':'application/json'} };
   opts.credentials = 'include';
+  opts.cache = 'no-store';
+  if(method === 'GET' && path === '/auth/status') path += '?fresh=' + Date.now() + '-' + Math.random().toString(36).slice(2);
   if(body) opts.body = JSON.stringify(body);
   const res = await fetch(API_BASE + path, opts);
   const data = await res.json();
@@ -951,4 +953,5 @@ function saveName(){
     if(isAddScreenActive && window.innerWidth < 860) e.preventDefault();
   }, { passive: false });
 })();
+
 

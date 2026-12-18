@@ -18,7 +18,7 @@ let openUnitKey = null;
 let completeUnitKey = null;
 
 function loadAdminUser(){ try{ return JSON.parse(localStorage.getItem(ADMIN_USER_KEY)) || null; }catch(e){ return null; } }
-function saveAdminUser(u){ localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(u)); }
+function saveAdminUser(u){ try { localStorage.setItem(ADMIN_USER_KEY, JSON.stringify(u)); } catch(e) {} }
 function icons(){ /* Phosphor webfont — icons are pure CSS, nothing to re-render */ }
 function toast(msg){
   const t = document.getElementById('toast');
@@ -60,6 +60,8 @@ function applyNotifPrefs(){
 async function api(method, path, body){
   const opts = { method, headers: {'Content-Type':'application/json'} };
   opts.credentials = 'include';
+  opts.cache = 'no-store';
+  if(method === 'GET' && path === '/auth/status') path += '?fresh=' + Date.now() + '-' + Math.random().toString(36).slice(2);
   if(body) opts.body = JSON.stringify(body);
   const res = await fetch(API_BASE + path, opts);
   const data = await res.json();
@@ -744,7 +746,22 @@ async function confirmExport(){
       window.location.href = '/admin-login';
     }
   } catch(e) {
-    window.location.href = '/admin-login';
+    // A network failure is not an authentication failure. Keep the session and
+    // offer an ordinary retry without silently signing the user out.
+    console.warn('Could not verify admin session', e);
+    const panel = document.createElement('div');
+    panel.setAttribute('role', 'alert');
+    panel.style.cssText = 'max-width:420px;margin:60px auto;padding:24px;background:var(--surface);border:1px solid var(--border);border-radius:8px;';
+    const message = document.createElement('p');
+    message.textContent = 'Could not verify your session. Check your connection and try again.';
+    const retry = document.createElement('button');
+    retry.className = 'btn btn-primary'; retry.textContent = 'Retry';
+    retry.onclick = () => location.reload();
+    panel.append(message, retry);
+    const main = document.getElementById('main');
+    if(main) main.hidden = true;
+    document.body.append(panel);
   }
 })();
+
 
