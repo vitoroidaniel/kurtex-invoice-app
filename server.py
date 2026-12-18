@@ -1,10 +1,9 @@
 """
 OILLOG — Flask server for Railway deployment
-Serves mobile + admin PWA, Telegram auth, JSON-file storage on Railway volume, real-time sync API.
+Serves mobile + admin PWA, password authentication, JSON-file storage on Railway volume, real-time sync API.
 
 User accounts/roles ARE managed here in users_auth.json (Railway volume).
-Admins create users via the Admin Panel "Users" page. Telegram auth remains
-for admin login only. No credentials are hardcoded — all config comes from
+Admins create users via the Admin Panel "Users" page. Admin authentication supports TOTP. No credentials are hardcoded — all config comes from
 Railway environment variables.
 """
 import hashlib, hmac, json, logging, os, secrets, string, time
@@ -13,22 +12,20 @@ from functools import wraps
 
 from flask import Flask, jsonify, request, session, redirect, send_from_directory
 
-from storage.user_store import get_user
+import security
 import backup  # scheduled + on-demand JSON backups
 
 logger = logging.getLogger(__name__)
 app = Flask(__name__)
-_app_secret = os.getenv("OILLOG_SECRET")
-if not _app_secret:
-    _app_secret = secrets.token_hex(32)
-    logger.warning(
-        "OILLOG_SECRET is not set — using a random per-restart signing key. "
-        "Existing sessions will be invalidated on each deploy. "
-        "Set OILLOG_SECRET in your Railway env vars to keep sessions stable."
-    )
-app.secret_key = _app_secret
+DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
+app.secret_key = security.persistent_secret(DATA_DIR)
+from datetime import timedelta
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+app.config["SESSION_COOKIE_NAME"] = "oillog_session"
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
-# Configure session cookies for cross-site compatibility (Telegram OAuth)
+# HTTPS-only session cookies.
 app.config['SESSION_COOKIE_SECURE'] = True
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
@@ -48,63 +45,31 @@ def _cache_headers(resp):
     return resp
 
 DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
-BOT_TOKEN = os.getenv("BOT_TOKEN", "")  # Telegram bot token — set in Railway env
-BOT_USERNAME = os.getenv("BOT_USERNAME", "").replace("@", "")  # Bot username — set in Railway env
-BOT_ID = os.getenv("BOT_ID", "")  # Bot ID (numeric) — set in Railway env
-
 # Build stamp — bump this with every release. It is exposed at /api/version and
 # echoed by the front-end, so a stale deployment or a stuck service-worker cache
 # is instantly visible instead of silently serving an old layout.
 # Must match the build baked into static/js/app.js (?v=N) and the service worker
 # (oillog-vN), otherwise the client wipes its cache and reloads on every load.
-APP_BUILD = "23"
+APP_BUILD = "24"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
 
-# Log configuration on startup
-logger.info(f"BOT_TOKEN configured: {bool(BOT_TOKEN)}")
-logger.info(f"BOT_USERNAME configured: {bool(BOT_USERNAME)}")
-logger.info(f"BOT_ID configured: {bool(BOT_ID)}")
-
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── Password-auth store ──────────────────────────────────────────────────────
-# Simple file-backed password users (separate from Telegram user_store).
+# Existing OILLOG password accounts.
 PASSWORDS_FILE = DATA_DIR / "users_auth.json"
 
 def _load_passwords():
-    if not PASSWORDS_FILE.exists():
-        return {}
-    try:
-        return json.loads(PASSWORDS_FILE.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+    return json.loads(PASSWORDS_FILE.read_text()) if PASSWORDS_FILE.exists() else {}
 
 def _save_passwords(data):
-    tmp = PASSWORDS_FILE.with_suffix(".tmp")
-    try:
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        tmp.replace(PASSWORDS_FILE)
-    except Exception as e:
-        logger.error(f"Failed to save password users: {e}")
+    security.private_write(PASSWORDS_FILE, json.dumps(data, indent=2))
 
-def _hash_password(password, salt=None):
-    """Hash a password with a random salt (salted SHA-256)."""
-    if salt is None:
-        salt = secrets.token_hex(16)
-    hashed = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-    return f"{salt}${hashed}"
-
-def _verify_password(password, stored_hash):
-    """Verify a password against a salted hash stored as 'salt$hash'."""
-    try:
-        salt, hashed = stored_hash.split("$", 1)
-    except ValueError:
-        # Legacy unsalted SHA-256 — migrate silently
-        return hashlib.sha256(password.encode()).hexdigest() == stored_hash
-    computed = hashlib.sha256(f"{salt}:{password}".encode()).hexdigest()
-    return computed == hashed
+_hash_password = security.hash_password
+_verify_password = security.verify_password
+issue_session = security.install(app, DATA_DIR, _load_passwords, _save_passwords)
 
 def _sanitize_user(u):
     """Return a user dict without sensitive fields."""
@@ -177,16 +142,6 @@ def save_settings(s):
 
 # ── Auth helpers ──────────────────────────────────────────────────────────
 
-def verify_telegram_login(data):
-    check_hash = data.pop("hash", "")
-    data_check = "\n".join(f"{k}={v}" for k, v in sorted(data.items()))
-    secret_key = hashlib.sha256(BOT_TOKEN.encode()).digest()
-    computed = hmac.new(secret_key, data_check.encode(), hashlib.sha256).hexdigest()
-    data["hash"] = check_hash
-    if abs(time.time() - int(data.get("auth_date", 0))) > 86400:
-        return False
-    return hmac.compare_digest(computed, check_hash)
-
 def login_required(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -195,95 +150,11 @@ def login_required(f):
         return f(*args, **kwargs)
     return wrapper
 
-# ── Auth routes ─────────────────────────────────────────────────────────────
-# Access is controlled entirely by the shared user_store (see storage/user_store.py),
-# the same file the Kurtex Alert Bot manages via /adduser, /removeuser, /editrole.
-# There is no separate whitelist or Telegram webhook here anymore — the bot is
-# the single place admins manage who's allowed in and with what role.
-
-@app.route("/auth/telegram", methods=["GET", "POST"])
-def telegram_auth():
-    # Handle both GET (from Telegram widget redirect) and POST (from client-side widget)
-    is_post = request.method == "POST"
-    if is_post:
-        data = request.get_json(force=True) or {}
-        next_url = "/"
-    else:
-        data = dict(request.args)
-        next_url = data.pop("next", "/") or "/"
-    
-    # If no hash in data, this is a request to initiate OAuth (mobile flow)
-    if not data.get("hash"):
-        # Redirect to Telegram OAuth
-        # Telegram OAuth requires the numeric bot ID
-        bot_id = os.getenv("BOT_ID", "")
-        
-        # If BOT_ID not set, extract from BOT_TOKEN (format: "bot_id:token_string")
-        if not bot_id and ":" in BOT_TOKEN:
-            bot_id = BOT_TOKEN.split(":")[0]
-        
-        if not bot_id:
-            logger.error("BOT_ID not configured. Set BOT_ID env var or ensure BOT_TOKEN is in format 'bot_id:token'")
-            if is_post:
-                return jsonify({"ok": False, "error": "bot_not_configured"}), 500
-            return redirect("/?error=bot_not_configured")
-        
-        # Use the configured domain or fallback to host
-        origin = os.getenv("APP_URL", request.host_url.rstrip("/"))
-        telegram_oauth_url = f"https://oauth.telegram.org/auth?bot_id={bot_id}&origin={origin}&request_access=write"
-        logger.info(f"Redirecting to Telegram OAuth with bot_id: {bot_id}")
-        return redirect(telegram_oauth_url)
-    
-    if not next_url.startswith("/"):
-        next_url = "/"  # never redirect off-site
-
-    if not verify_telegram_login(data):
-        if is_post:
-            return jsonify({"ok": False, "error": "invalid"}), 401
-        return redirect(f"{next_url}?error=invalid")
-
-    telegram_id = int(data.get("id", 0))
-    u = get_user(telegram_id)
-    if not u:
-        if is_post:
-            return jsonify({"ok": False, "error": "not_whitelisted"}), 403
-        return redirect(f"{next_url}?error=not_whitelisted")
-
-    role = u.get("role", "agent")
-    if next_url.startswith("/admin") and role not in ADMIN_ROLES:
-        if is_post:
-            return jsonify({"ok": False, "error": "forbidden_role"}), 403
-        return redirect("/admin-login?error=forbidden_role")
-
-    session["user"] = {
-        "id": telegram_id,
-        "first_name": data.get("first_name", "") or u.get("name", ""),
-        "username": data.get("username", "") or u.get("username", ""),
-        "photo_url": data.get("photo_url", ""),
-        "auth_date": data.get("auth_date", ""),
-        "role": role,
-    }
-    
-    # For POST (client-side widget), return JSON so the page can enter the app
-    if is_post:
-        return jsonify({"ok": True, "user": session["user"]})
-    
-    # For admin login, redirect directly to admin page
-    # The admin page will check auth and show the interface
-    if next_url == "/admin":
-        return redirect("/admin")
-    return redirect(next_url)
-
 @app.route("/auth/status", methods=["GET"])
 def auth_status():
     if session.get("user"):
         return jsonify({"ok": True, "user": session["user"]})
     return jsonify({"ok": False, "user": None})
-
-@app.route("/logout", methods=["POST"])
-def logout():
-    session.clear()
-    return jsonify({"ok": True})
 
 # ── Password auth ───────────────────────────────────────────────────────────
 
@@ -305,13 +176,12 @@ def register():
     username = (data.get("username") or "").strip().lower()
     password = data.get("password") or ""
     name = (data.get("name") or "").strip() or username
-    # Force agent role on self-registration — admin access is granted only via
-    # Telegram admin roles or the admin-created users.
+    # Self-registration never grants admin privileges.
     role = "agent"
 
     if not username or not password:
         return jsonify({"error": "missing_fields"}), 400
-    if len(password) < 4:
+    if not security.valid_password(password):
         return jsonify({"error": "password_too_short"}), 400
 
     users = _load_passwords()
@@ -326,77 +196,7 @@ def register():
     }
     _save_passwords(users)
 
-    session["user"] = {
-        "id": username,
-        "first_name": name,
-        "username": username,
-        "photo_url": "",
-        "auth_date": str(int(time.time())),
-        "role": role,
-        "method": "password",
-    }
-    return jsonify({"ok": True, "user": session["user"]})
-
-
-@app.route("/auth/password", methods=["POST"])
-def password_login():
-    data = request.json or {}
-    username = (data.get("username") or "").strip().lower()
-    password = data.get("password") or ""
-
-    if not username or not password:
-        return jsonify({"error": "missing_fields"}), 400
-
-    users = _load_passwords()
-    user = users.get(username)
-    if not user or not _verify_password(password, user.get("password_hash", "")):
-        return jsonify({"error": "invalid_credentials"}), 401
-
-    role = user.get("role", "agent")
-
-    session["user"] = {
-        "id": username,
-        "first_name": user.get("name", username),
-        "username": username,
-        "photo_url": "",
-        "auth_date": str(int(time.time())),
-        "role": role,
-        "method": "password",
-    }
-    return jsonify({"ok": True, "user": session["user"]})
-
-
-@app.route("/auth/password-admin", methods=["POST"])
-def password_admin_login():
-    """Admin password login — checks against the same users_auth.json store,
-    but only allows users with developer/super_admin roles."""
-    data = request.json or {}
-    username = (data.get("username") or "").strip().lower()
-    password = data.get("password") or ""
-
-    if not username or not password:
-        return jsonify({"error": "missing_fields"}), 400
-
-    users = _load_passwords()
-    user = users.get(username)
-    if not user or not _verify_password(password, user.get("password_hash", "")):
-        return jsonify({"error": "invalid_credentials"}), 401
-
-    role = user.get("role", "agent")
-    if role not in ADMIN_ROLES:
-        return jsonify({"error": "forbidden_role"}), 403
-
-    session["user"] = {
-        "id": username,
-        "first_name": user.get("name", username),
-        "username": username,
-        "photo_url": "",
-        "auth_date": str(int(time.time())),
-        "role": role,
-        "method": "password",
-    }
-    return jsonify({"ok": True, "user": session["user"]})
-
+    return issue_session(username, users[username])
 
 # ── User management API (admin only) ────────────────────────────────────────
 
@@ -427,7 +227,7 @@ def api_create_user():
 
     if not username or not password:
         return jsonify({"error": "missing_fields"}), 400
-    if len(password) < 4:
+    if not security.valid_password(password):
         return jsonify({"error": "password_too_short"}), 400
     if role not in ("agent", "developer", "super_admin"):
         return jsonify({"error": "invalid_role"}), 400
@@ -467,7 +267,7 @@ def api_update_user(username):
             return jsonify({"error": "invalid_role"}), 400
         user["role"] = role
     if "password" in data and data.get("password"):
-        if len(data["password"]) < 4:
+        if not security.valid_password(data["password"]):
             return jsonify({"error": "password_too_short"}), 400
         user["password_hash"] = _hash_password(data["password"])
 
@@ -676,6 +476,8 @@ def serve_admin_login():
 
 @app.route("/admin")
 def serve_admin():
+    if session.get("user", {}).get("role") not in ADMIN_ROLES:
+        return redirect("/admin-login")
     return send_from_directory(str(PAGES_DIR), "admin.html")
 
 @app.route("/web")
@@ -688,13 +490,6 @@ def serve_static(filename):
     return send_from_directory(str(FRONTEND_DIR), filename)
 
 # ── Health check ─────────────────────────────────────────────────────────────
-@app.route("/api/bot-info")
-def bot_info():
-    return jsonify({
-        "username": BOT_USERNAME,
-        "configured": bool(BOT_USERNAME),
-    })
-
 @app.route("/api/version")
 def api_version():
     """Current build stamp. The front-end compares this with the build baked
@@ -720,3 +515,4 @@ if __name__ == "__main__":
     debug = os.getenv("FLASK_DEBUG", "").lower() in ("1", "true", "yes", "on")
     backup.start_scheduler()
     app.run(host="0.0.0.0", port=port, debug=debug)
+

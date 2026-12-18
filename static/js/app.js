@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '23';
+const APP_BUILD = '24';
 
 let user = null;
 let entries = [];
@@ -156,6 +156,7 @@ document.getElementById('login-form').addEventListener('submit', async function(
   if(!username || !password){ showLoginError('missing_fields'); return; }
   try {
     const res = await api('POST', '/auth/password', { username, password });
+    if(res.mfa_required){location.assign('/admin-login?mfa=1');return;}
     if(res.ok && res.user){
       const su = res.user;
       user = {
@@ -950,3 +951,4 @@ function saveName(){
     if(isAddScreenActive && window.innerWidth < 860) e.preventDefault();
   }, { passive: false });
 })();
+
