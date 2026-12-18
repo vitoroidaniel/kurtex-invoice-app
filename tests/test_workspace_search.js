@@ -40,4 +40,11 @@ for (const id of ['f-date','search-from','search-to','edit-date','activity-from'
 }
 for(const file of ['app-desktop.html','app-mobile.html']){const page=fs.readFileSync('static/pages/'+file,'utf8');assert.equal((page.match(/id="screen-list"/g)||[]).length,1);assert.ok(!page.includes('id="screen-search"'));assert.ok(!page.includes('data-screen="search"'));assert.ok(page.includes('data-scope="mine"'));}
 assert.ok(!html.includes('home-recent-records'));
+const home=html.slice(html.indexOf('id="screen-add"'),html.indexOf('<!-- Records with integrated search'));
+const originalOrder=['id="f-date-trigger"','data-type="T"','id="f-unit"','id="f-value"','data-unit="mi"','type="submit"'];
+assert.ok(home.includes('entry-classic'));
+let prev=-1;
+for(const marker of originalOrder){const position=home.indexOf(marker);assert.ok(position>prev,marker+' must follow the original entry order');prev=position;}
+assert.ok(!home.includes('recent-records'));
+
 console.log('Merged records: date presets, month lengths, constraints, filtering and reset passed');

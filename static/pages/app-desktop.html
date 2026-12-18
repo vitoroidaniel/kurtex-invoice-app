@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=31">
-<link rel="stylesheet" href="css/app-desktop.css?v=31">
+<link rel="stylesheet" href="css/app-base.css?v=32">
+<link rel="stylesheet" href="css/app-desktop.css?v=32">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -120,32 +120,34 @@
         </div>
       </section>
 
-      <!-- New oil change: only the entry form. -->
+      <!-- New oil change: original sequential field order. -->
       <section class="screen" id="screen-add">
-        <form id="entry-form" class="entry-workspace">
-          <div class="entry-sheet">
-            <section class="entry-group" aria-labelledby="vehicle-heading">
-              <h2 id="vehicle-heading">Vehicle</h2>
-              <div class="entry-group-fields">
-                <div class="field">
-                  <label class="field-label" id="unit-type-label">Equipment type</label>
-                  <div class="chip-row" role="group" aria-labelledby="unit-type-label">
-                    <button type="button" class="chip active" data-type="T" aria-pressed="true" onclick="selectType('T')"><span class="ph ph-truck"></span>Truck</button>
-                    <button type="button" class="chip" data-type="R" aria-pressed="false" onclick="selectType('R')"><span class="ph ph-wind"></span>Reefer</button>
-                  </div>
-                </div>
-                <div class="field"><label class="field-label" for="f-unit">Unit number</label><input type="text" id="f-unit" placeholder="e.g. 437 or R162" required autocomplete="off"></div>
-              </div>
-            </section>
-            <section class="entry-group" aria-labelledby="service-heading">
-              <h2 id="service-heading">Service</h2>
-              <div class="entry-group-fields">
-                <div class="field"><label class="field-label" for="f-date-trigger">Oil change date</label><input type="hidden" id="f-date" required><button type="button" class="workspace-date" id="f-date-trigger" data-calendar-target="f-date" data-placeholder="Select date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span id="f-date-display" data-calendar-label>Select date</span><span class="ph ph-caret-down"></span></button></div>
-                <div class="field"><label class="field-label" for="f-value" id="f-value-label">Mileage</label><div class="entry-reading"><input type="number" inputmode="numeric" id="f-value" placeholder="e.g. 304670" min="0" required><div class="unit-toggle" role="group" aria-label="Measurement unit"><button type="button" class="chip active" data-unit="mi" aria-pressed="true" onclick="selectUnit('mi')">mi</button><button type="button" class="chip" data-unit="hr" aria-pressed="false" onclick="selectUnit('hr')">hrs</button></div></div></div>
-              </div>
-            </section>
-            <div class="form-actions"><button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-plus"></span>Add record</button></div>
+        <form id="entry-form" class="entry-workspace entry-classic">
+          <div class="field">
+            <label class="field-label" for="f-date-trigger">Date of oil change</label>
+            <input type="hidden" id="f-date" required>
+            <button type="button" class="workspace-date" id="f-date-trigger" data-calendar-target="f-date" data-placeholder="Select date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span id="f-date-display" data-calendar-label>Select date</span><span class="ph ph-caret-down"></span></button>
           </div>
+          <div class="field">
+            <label class="field-label" id="unit-type-label">Unit type</label>
+            <div class="chip-row" role="group" aria-labelledby="unit-type-label">
+              <button type="button" class="chip active" data-type="T" aria-pressed="true" onclick="selectType('T')"><span class="ph ph-truck"></span>Truck</button>
+              <button type="button" class="chip" data-type="R" aria-pressed="false" onclick="selectType('R')"><span class="ph ph-wind"></span>Reefer</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="f-unit">Unit number</label>
+            <input type="text" id="f-unit" placeholder="e.g. 437 or R162" required autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="f-value" id="f-value-label">Mileage</label>
+            <input type="number" inputmode="numeric" id="f-value" placeholder="e.g. 304670" min="0" required>
+            <div class="unit-toggle" role="group" aria-label="Measurement unit">
+              <button type="button" class="chip active" data-unit="mi" aria-pressed="true" onclick="selectUnit('mi')"><span class="ph ph-road-horizon"></span>Miles</button>
+              <button type="button" class="chip" data-unit="hr" aria-pressed="false" onclick="selectUnit('hr')"><span class="ph ph-clock"></span>Engine hours</button>
+            </div>
+          </div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-plus"></span>Add record</button></div>
         </form>
       </section>
 
@@ -194,7 +196,7 @@
             <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
             <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
             <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-            <div class="settings-line"><span>App version</span><strong data-build>31</strong></div>
+            <div class="settings-line"><span>App version</span><strong data-build>32</strong></div>
             <div class="settings-line settings-signout-row"><span>Session</span><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
           </section>
         </div>
@@ -203,7 +205,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=31"></script>
+<script src="js/app.js?v=32"></script>
 </body>
 </html>
 
