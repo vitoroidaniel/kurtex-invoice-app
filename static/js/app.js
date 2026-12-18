@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '29';
+const APP_BUILD = '30';
 
 let user = null;
 let entries = [];
@@ -990,7 +990,7 @@ function openWorkspaceSelect(wrapper,focus=true){
   activeWorkspaceSelect=wrapper;const menu=wrapper.querySelector('.custom-select-menu'),trigger=wrapper.querySelector('.custom-select-trigger');
   menu.classList.remove('hidden');trigger.setAttribute('aria-expanded','true');
   menu.classList.toggle('above',trigger.getBoundingClientRect().bottom+menu.offsetHeight+8>window.innerHeight);
-  if(focus)(menu.querySelector('[aria-selected=true]')||menu.querySelector('[role=option]'))?.focus();
+  if(focus)(menu.querySelector('[aria-selected=true]')||menu.querySelector('[role=option]'))?.focus({preventScroll:true});
 }
 function enhanceWorkspaceSelect(select){
   const wrapper=document.createElement('div');wrapper.className='custom-select';
@@ -1037,7 +1037,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeWorkspaceSelect){e.preventDefault();closeWorkspaceSelect();}});
 window.addEventListener('resize',()=>{positionEditWindow();closeWorkspaceSelect(false);});
-document.addEventListener('scroll',e=>{if(!e.target.closest?.('.custom-select-menu'))closeWorkspaceSelect(false);},true);
+
 if(isDesktop())document.querySelectorAll('select.workspace-select').forEach(enhanceWorkspaceSelect);
 
 function setWorkspaceTheme(theme){

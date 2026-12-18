@@ -523,3 +523,6 @@ html[data-theme="dark"] .custom-select-option[aria-selected=true],html[data-them
 .edit-record-fields{gap:12px 10px;}
 .edit-record-actions{margin-top:14px;padding-top:10px;}
 .edit-record-actions .btn{height:34px;font-size:12px;padding:0 12px;}
+
+/* Preferences menus can extend outside their section without being clipped. */
+.workspace-settings .settings-body{overflow:visible;}
