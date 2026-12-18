@@ -13,9 +13,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=42">
-<link rel="stylesheet" href="css/app-mobile.css?v=42">
-<link rel="stylesheet" href="/css/dialogs.css?v=42">
+<link rel="stylesheet" href="css/app-base.css?v=43">
+<link rel="stylesheet" href="css/app-mobile.css?v=43">
+<link rel="stylesheet" href="/css/dialogs.css?v=43">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -57,15 +57,14 @@
   </div>
 </div>
 
-<div class="unit-history-overlay hidden" id="unit-history-overlay" onclick="closeUnitHistory(event)">
-  <div class="unit-history-modal" onclick="event.stopPropagation()">
-    <div class="unit-history-head">
-      <div><div class="unit-history-kicker">UNIT HISTORY</div><h2 id="unit-history-title">Unit</h2><p id="unit-history-summary">Oil change history</p></div>
-      <button type="button" class="unit-history-close" onclick="closeUnitHistory()"><span class="ph ph-x"></span></button>
-    </div>
-    <div id="unit-history-list" class="unit-history-list"></div>
+<dialog class="oil-confirm-dialog history-popup" id="unit-history-overlay" aria-labelledby="unit-history-title" aria-describedby="unit-history-summary">
+  <div class="history-popup-head">
+    <div class="history-popup-title"><span class="ph ph-clock-counter-clockwise" aria-hidden="true"></span><div><h2 id="unit-history-title">Unit history</h2><p id="unit-history-summary"></p></div></div>
+    <button type="button" class="history-popup-close" aria-label="Close unit history" onclick="closeUnitHistory()"><span class="ph ph-x"></span></button>
   </div>
-</div>
+  <div id="unit-history-metrics" class="history-popup-metrics"></div>
+  <div id="unit-history-list" class="history-popup-list"></div>
+</dialog>
 
 <div id="app" data-layout="mobile">
 <header class="app-header workspace-header" id="workspace-header">
@@ -216,11 +215,13 @@
     <div><span>Trucks serviced</span><strong id="report-trucks">0</strong></div>
     <div><span>Reefers serviced</span><strong id="report-reefers">0</strong></div>
   </div>
-  <div class="report-grid">
-    <section class="report-pane"><div class="planning-table-heading"><strong>Service trend</strong><span id="report-trend-period"></span></div><div id="report-trend"></div></section>
-    <section class="report-pane"><div class="planning-table-heading"><strong>Equipment breakdown</strong></div><div id="report-equipment"></div></section>
+  <div class="analytics-grid">
+    <section class="analytics-panel analytics-trend"><div class="analytics-heading"><h2>Service activity</h2><span id="report-trend-period"></span></div><div id="report-trend"></div></section>
+    <section class="analytics-panel"><div class="analytics-heading"><h2>Equipment mix</h2></div><div id="report-equipment"></div></section>
+    <section class="analytics-panel"><div class="analytics-heading"><h2>Fleet service status</h2><span>Current snapshot</span></div><div id="report-health"></div></section>
+    <section class="analytics-panel"><div class="analytics-heading"><h2>Service intervals</h2><span>Recorded history</span></div><div id="report-intervals"></div></section>
   </div>
-  <section class="report-pane report-agents"><div class="planning-table-heading"><strong>Records by agent</strong><span id="report-agents-count"></span></div><div id="report-agents"></div></section>
+  <section class="analytics-panel report-agents"><div class="analytics-heading"><h2>Records by agent</h2><span id="report-agents-count"></span></div><div id="report-agents"></div></section>
 </section>
 
   <div class="screen" id="screen-activity">
@@ -262,7 +263,7 @@
    <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
    <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-   <div class="settings-line"><span>App version</span><strong data-build>42</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>43</strong></div>
   </section>
  </div>
  <div class="settings-column">
@@ -301,12 +302,12 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="/js/dialogs.js?v=42"></script>
-<script src="js/app.js?v=42"></script>
-<script src="js/main-security.js?v=42"></script>
-<script src="js/workspace-header.js?v=42"></script>
-<script src="/js/saved-accounts.js?v=42"></script>
-<script src="/js/planning.js?v=42"></script>
+<script src="/js/dialogs.js?v=43"></script>
+<script src="js/app.js?v=43"></script>
+<script src="js/main-security.js?v=43"></script>
+<script src="js/workspace-header.js?v=43"></script>
+<script src="/js/saved-accounts.js?v=43"></script>
+<script src="/js/planning.js?v=43"></script>
 </body>
 </html>
 

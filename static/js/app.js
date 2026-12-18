@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '42';
+const APP_BUILD = '43';
 
 let user = null;
 let entries = [];
@@ -627,7 +627,7 @@ function renderList(){
         <div class="entry">
           <div class="type-badge"><span class="ph ph-${typeIcon(e.type)}"></span></div>
           <div class="info">
-            <button class="unit-num unit-history-link" type="button" data-unit="${escapeHtml(String(e.unit||''))}" onclick="showUnitHistory(this.dataset.unit)">#${escapeHtml(e.unit)}</button>
+            <button class="unit-num unit-history-link" type="button" data-unit="${escapeHtml(String(e.unit||''))}" data-equipment="${escapeHtml(e.type||'')}" onclick="showUnitHistory(this.dataset.unit,this.dataset.equipment)">#${escapeHtml(e.unit)}</button>
             <div class="meta">${typeLabel(e.type)} · ${escapeHtml(e.addedBy)} · added ${formatAddedAt(e.createdAt)}</div>
           </div>
           <div class="value">${Number(e.value).toLocaleString('en-US')}<small>${unitSuffix(e.unitOfValue)}</small></div>
@@ -662,7 +662,7 @@ function renderTable(container, filtered){
             <tr>
               <td class="mono">${formatDate(e.date)}</td>
               <td><span class="type-tag"><span class="ph ph-${typeIcon(e.type)}"></span>${typeLabel(e.type)}</span></td>
-              <td class="mono strong"><button class="unit-history-link table-unit-link" type="button" data-unit="${escapeHtml(String(e.unit||''))}" onclick="showUnitHistory(this.dataset.unit)">#${escapeHtml(e.unit)}</button></td>
+              <td class="mono strong"><button class="unit-history-link table-unit-link" type="button" data-unit="${escapeHtml(String(e.unit||''))}" data-equipment="${escapeHtml(e.type||'')}" onclick="showUnitHistory(this.dataset.unit,this.dataset.equipment)">#${escapeHtml(e.unit)}</button></td>
               <td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td>
               <td class="dim">${escapeHtml(e.addedBy)}</td>
               <td class="dim">${formatAddedAt(e.createdAt)}</td>
@@ -990,20 +990,57 @@ function renderUnitsPage(){
   }
 }
 
-function showUnitHistory(unit,type){
-  const overlay=document.getElementById('unit-history-overlay'), list=document.getElementById('unit-history-list');
-  if(!overlay || !list) return;
-  const clean=String(unit||'').trim();
-  const rows=entries.filter(e=>String(e.unit||'').trim().toLowerCase()===clean.toLowerCase()&&(!type||e.type===type))
-    .sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
-  document.getElementById('unit-history-title').textContent = clean ? '#'+clean : 'Unit history';
-  document.getElementById('unit-history-summary').textContent = `${rows.length} oil change${rows.length===1?'':'s'} recorded`;
-  list.innerHTML = rows.length ? rows.map(e=>`<div class="history-row"><div><strong>${formatDate(e.date)}</strong><span>${typeLabel(e.type)} · ${formatAddedAt(e.createdAt)}</span></div><div class="history-reading">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></div></div>`).join('') : '<div class="empty-state"><span class="ph ph-tray"></span><p>No history for this unit.</p></div>';
-  overlay.classList.remove('hidden');
+// Floating windows use the clicked row as their desktop anchor, and center on phones.
+function positionWorkspacePopup(dialog,anchor){
+ if(!dialog?.open)return;
+ if(!isDesktop()||!anchor?.isConnected){dialog.style.left='';dialog.style.top='';dialog.classList.remove('anchored-popup');return;}
+ dialog.classList.add('anchored-popup');
+ const r=anchor.getBoundingClientRect(),gap=9,pad=12,w=dialog.offsetWidth,h=dialog.offsetHeight;
+ const left=Math.max(pad,Math.min(dialog.classList.contains('history-popup')?r.left:r.right-w,window.innerWidth-w-pad));
+ const below=r.bottom+gap,above=r.top-h-gap;
+ const top=below+h<=window.innerHeight-pad?below:above>=pad?above:Math.max(pad,Math.min(below,window.innerHeight-h-pad));
+ dialog.style.left=left+'px';dialog.style.top=top+'px';
 }
-function closeUnitHistory(e){
-  const overlay=document.getElementById('unit-history-overlay');
-  if(overlay) overlay.classList.add('hidden');
+let historyAnchor=null;
+function showUnitHistory(unit,type){
+  const dialog=document.getElementById('unit-history-overlay'),list=document.getElementById('unit-history-list');
+  if(!dialog||!list)return;
+  historyAnchor=document.activeElement;
+  const clean=String(unit||'').trim(),pending=new Set(readOfflineQueue().map(e=>String(e.id)));
+  const rows=entries.filter(e=>String(e.unit||'').trim().toLowerCase()===clean.toLowerCase()&&(!type||e.type===type))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date))||(b.createdAt||0)-(a.createdAt||0));
+  const real=rows.filter(e=>!pending.has(String(e.id))),types=[...new Set(real.map(e=>e.type))];
+  const equipment=type||(types.length===1?types[0]:'');
+  const profile=equipment?unitDirectory(real,unitProfiles,serviceIntervals).find(u=>u.type===equipment&&u.unit.toLowerCase()===clean.toLowerCase()):null;
+  const title=document.getElementById('unit-history-title');
+  title.textContent='Unit #'+clean;
+  document.getElementById('unit-history-summary').textContent=(equipment?typeLabel(equipment)+' · ':'')+'Oil change history';
+  const fmt=n=>n!=null&&Number.isFinite(Number(n))?Number(n).toLocaleString('en-US'):'—';
+  const dates=real.map(e=>e.date).filter(Boolean),latest=dates[0]||'—';
+  const status=profile?{ok:'Within interval',warn:'Due soon',over:'Overdue',unknown:'Reading needed'}[profile.status]:'—';
+  const metrics=[['Oil changes',String(real.length)],['Last service',latest],['Next service',profile?.next!=null?fmt(profile.next)+' '+unitSuffix(profile.measure):'—']];
+  document.getElementById('unit-history-metrics').innerHTML=metrics.map(([label,v])=>'<div><span>'+escapeHtml(label)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join('');
+  let details=profile?'<div class="history-popup-status"><span>Current reading: '+escapeHtml(profile.current==null?'Not available':fmt(profile.current)+' '+unitSuffix(profile.measure))+'</span><span class="unit-service-state status-'+profile.status+'"><span></span>'+status+'</span></div>':'';
+  const previousByRow=new Map(),olderByType=new Map();
+  for(let i=rows.length-1;i>=0;i--){const r=rows[i],k=r.type+'_'+r.unitOfValue;previousByRow.set(r,olderByType.get(k));if(!pending.has(String(r.id)))olderByType.set(k,r);}
+  details+=rows.length?'<div class="history-table-title">Service records</div><div class="history-table"><div class="history-table-head"><span>Date / equipment</span><span>Reading</span><span>Recorded by</span></div>'+rows.map((e,i)=>{
+    const prev=previousByRow.get(e);
+    const gap=prev&&e.value!==''&&prev.value!==''&&Number.isFinite(Number(e.value))&&Number.isFinite(Number(prev.value))&&Number(e.value)>Number(prev.value)&&!pending.has(String(e.id))?Number(e.value)-Number(prev.value):null;
+    return '<div class="history-record"><div><strong>'+escapeHtml(e.date||'—')+'</strong><small>'+escapeHtml(typeLabel(e.type))+(pending.has(String(e.id))?' · Pending sync':'')+'</small></div><div><strong>'+escapeHtml(fmt(e.value))+' <small>'+escapeHtml(unitSuffix(e.unitOfValue))+'</small></strong>'+(gap!=null?'<small>+'+escapeHtml(fmt(gap))+' since last</small>':'')+'</div><div><span>'+escapeHtml(e.addedBy||'Unknown')+'</span></div></div>';
+  }).join('')+'</div>':'<div class="history-empty"><span class="ph ph-tray"></span><p>No history for this unit.</p></div>';
+  list.innerHTML=details;
+  if(!dialog.open)dialog.showModal();positionWorkspacePopup(dialog,historyAnchor);
+  dialog.querySelector('.history-popup-close').focus({preventScroll:true});
+}
+function closeUnitHistory(){
+ const dialog=document.getElementById('unit-history-overlay');if(dialog?.open)dialog.close();
+}
+const historyDialog=document.getElementById('unit-history-overlay');
+if(historyDialog?.tagName==='DIALOG'){
+ historyDialog.addEventListener('cancel',e=>{e.preventDefault();closeUnitHistory();});
+ historyDialog.addEventListener('close',()=>{if(historyAnchor?.isConnected)historyAnchor.focus({preventScroll:true});historyAnchor=null;});
+ historyDialog.addEventListener('click',e=>{if(e.target===historyDialog){const r=historyDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeUnitHistory();}});
+ window.addEventListener('resize',()=>positionWorkspacePopup(historyDialog,historyAnchor));
 }
 
 function updateProfileInitials(){
