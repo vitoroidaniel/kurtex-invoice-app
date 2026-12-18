@@ -167,15 +167,63 @@ class AuthTest(unittest.TestCase):
         server._write_json("activity.json",[{"id":str(i),"timestamp":i} for i in range(501)])
         self.assertEqual(len(self.client.get("/api/activity").json),501)
         server._write_json("activity.json",[])
-    def test_notification_feed_access_and_order(self):
+    def test_notifications_are_separate_from_activity(self):
         self.assertEqual(self.client.get("/api/notifications").status_code, 401)
         self.post("/auth/password", username="agent", password="agentpass")
-        rows=[{"id":str(i),"timestamp":i,"description":"Synthetic event"} for i in range(40)]
-        server._write_json("activity.json",rows)
+        server._write_json("activity.json",[{"id":"event","timestamp":1,"description":"Synthetic event"}])
         response=self.client.get("/api/notifications")
         self.assertEqual(response.status_code,200)
-        self.assertEqual([r["timestamp"] for r in response.json],list(range(39,9,-1)))
-        self.assertEqual(len(server.load_activity()),40)
+        self.assertEqual([r["id"] for r in response.json],["security-2fa"])
+        self.assertEqual(len(server.load_activity()),1)
+
+    def test_remembered_account_picker_isolated_and_revocable(self):
+        users=server._load_passwords()
+        users["second"]={"name":"Second","role":"agent","password_hash":security.hash_password("second-password")}
+        server._save_passwords(users)
+        r=self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        self.assertEqual(r.status_code,200)
+        vault=[v for v in r.headers.getlist("Set-Cookie") if v.startswith("oillog_accounts=")][0]
+        self.assertIn("HttpOnly",vault);self.assertIn("Secure",vault);self.assertIn("SameSite=Strict",vault)
+        self.assertEqual(self.post("/auth/accounts/leave").status_code,200)
+        self.assertFalse(self.client.get("/auth/status").json["ok"])
+        self.assertEqual(self.post("/auth/password",username="second",password="second-password",remember=True).status_code,200)
+        self.assertEqual(self.post("/auth/accounts/leave").status_code,200)
+        self.assertEqual({r["username"] for r in self.client.get("/auth/accounts").json["accounts"]},{"agent","second"})
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,200)
+        self.assertEqual(self.client.get("/auth/status").json["user"]["username"],"agent")
+        self.assertEqual(self.post("/auth/accounts/leave").status_code,200)
+        self.assertEqual(self.post("/auth/accounts/choose",username="second").status_code,200)
+        self.assertEqual(self.client.get("/auth/status").json["user"]["username"],"second")
+        self.assertEqual(self.post("/logout").status_code,200)
+        self.assertEqual(self.post("/auth/accounts/choose",username="second").status_code,401)
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,200)
+        self.assertEqual(self.client.get("/admin/auth/accounts").status_code,403)
+        outsider=server.app.test_client()
+        self.assertEqual(outsider.post("/auth/accounts/choose",json={"username":"agent"}).status_code,401)
+        self.post("/auth/accounts/forget",username="agent")
+        self.assertFalse(self.client.get("/auth/status").json["ok"])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,401)
+
+    def test_picker_requires_live_matching_session_and_mfa(self):
+        users=server._load_passwords()
+        # Enroll using normal flow, then authenticate through MFA before saving.
+        self.post("/auth/password",username="agent",password="agentpass",remember=True)
+        r=self.post("/auth/security/enroll",password="agentpass")
+        self.assertEqual(r.status_code,200)
+        seed=r.json["seed"]
+        r=self.post("/auth/security/confirm",code=pyotp.TOTP(seed).now())
+        self.assertEqual(r.status_code,200)
+        self.assertEqual(self.post("/auth/accounts/leave").status_code,200)
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,200)
+        self.assertEqual(self.post("/auth/accounts/leave").status_code,200)
+        users=server._load_passwords()
+        users["agent"]["password_hash"]=security.hash_password("replacement-password")
+        server._save_passwords(users)
+        self.assertEqual(self.client.get("/auth/accounts").json["accounts"],[])
+        self.assertEqual(self.post("/auth/accounts/choose",username="agent").status_code,401)
+        r=self.post("/auth/password",username="agent",password="replacement-password",remember=True)
+        self.assertTrue(r.json["mfa_required"])
+        self.assertEqual(self.client.get("/auth/accounts").json["accounts"],[])
 
     def test_csrf_and_bootstrap(self):
         self.assertEqual(self.client.post("/admin/auth/recovery",json={"action":"list","key":self.key},headers={"Origin":"https://evil.example"}).status_code,403)

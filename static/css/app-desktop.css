@@ -681,3 +681,19 @@ html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
 .workspace-header .head-right{gap:18px;}
 @media(max-width:1150px){.app-header.workspace-header{padding:0 16px;}.workspace-header .head-right{gap:11px;}.workspace-header .header-clock{padding:6px 9px;}.workspace-header .header-clock>.ph{display:none;}}
 @media(max-width:940px){.workspace-header .export-label,.workspace-header .export-caret{display:none;}.workspace-header .export-trigger{width:36px;padding:0;}.workspace-header .head-right .sync-pill{max-width:80px;overflow:hidden;}.workspace-header .header-section-icon{display:none;}}
+
+.app-header.workspace-header{height:58px;min-height:58px;}
+.workspace-header .header-actions{gap:9px;}
+.workspace-header .header-action.export-trigger{padding:0 7px;}
+.side-user.side-account-switch{background:transparent;border:0;text-align:left;cursor:pointer;border-radius:7px;padding:4px 2px;color:var(--dim);}
+.side-user.side-account-switch:hover{background:var(--surface-2);}
+.account-caret{margin-left:auto;margin-right:3px;font-size:13px;}
+/* The same data surface, typography, row density and header treatment for all three lists. */
+#search-results .table-wrap,#units-results .table-wrap,#activity-list .table-wrap{border:1px solid var(--border);border-radius:9px;box-shadow:none;background:var(--surface);overflow-x:auto;}
+#search-results table.data,#units-results table.data,#activity-list table.data{width:100%;min-width:690px;font:400 13px/1.4 var(--fb);border-collapse:collapse;}
+#search-results table.data th,#units-results table.data th,#activity-list table.data th{padding:12px 14px;background:var(--surface-2);color:var(--dim);font:500 12px/1.4 var(--fb);text-transform:none;letter-spacing:0;}
+#search-results table.data td,#units-results table.data td,#activity-list table.data td{height:49px;padding:10px 14px;font:400 13px/1.4 var(--fb);vertical-align:middle;}
+#search-results table.data td.dim,#units-results table.data td.dim,#activity-list table.data td.dim{color:var(--dim);}
+#search-results table.data td.mono,#search-results table.data td.num{font-weight:500;font-variant-numeric:tabular-nums;}
+#search-results table.data tbody tr:hover,#units-results table.data tbody tr:hover,#activity-list table.data tbody tr:hover{background:var(--surface-2);}
+#units-results .table-unit-link,#search-results .table-unit-link,#activity-list .table-unit-link{font:600 13px var(--fb);color:var(--white);}

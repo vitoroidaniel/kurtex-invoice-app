@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '38';
+const APP_BUILD = '39';
 
 let user = null;
 let entries = [];
@@ -216,15 +216,19 @@ function setAuthed(on){
   document.dispatchEvent(new CustomEvent('oillog-auth',{detail:on}));
 }
 
-async function logout(){
-  if(!confirm('Are you sure you want to logout?')) return;
-  try { await api('POST', '/logout'); } catch(e) { toast('Could not sign out. Try again.'); return; }
-  activityLoaded=false;lastActivityRender=null;activityEntries=[];lastUnitsRender=null;
-  localStorage.removeItem(USER_KEY); user = null;
+async function switchAccount(){
+  if(!navigator.onLine){toast('Connect to the internet to switch accounts');return;}
   stopSync();
-  setAuthed(false);
-  document.getElementById('login-form').reset();
-  showScreen('login');
+  try{await api('POST','/auth/accounts/leave');localStorage.removeItem(USER_KEY);location.reload();}
+  catch(e){startSync();toast('Could not open account chooser. Try again.');}
+}
+async function logout(){
+  const action=await oilDialog({title:'Leave this account?',message:'Switch accounts to return to the chooser and keep remembered sessions. Sign out securely to remove this account’s saved session.',alternate:'Switch account',confirm:'Sign out',danger:true});
+  if(action==='alternate'){await switchAccount();return;}
+  if(action!=='confirm')return;
+  stopSync();
+  try{await api('POST','/logout');localStorage.removeItem(USER_KEY);location.reload();}
+  catch(e){startSync();toast('Could not sign out. Try again.');}
 }
 
 function forceRelogin(msg){
@@ -242,8 +246,8 @@ function forceRelogin(msg){
 const ADMIN_ROLES = ['developer', 'super_admin'];
 async function wipeAll(){
   const count = getVisibleList().length;
-  if(!confirm('Wipe ALL oil change records for the whole team?\n\nRecords in the current view: ' + count + '\n\nThis cannot be undone.')) return;
-  if(!confirm('Final confirmation — permanently delete every record?')) return;
+  if(!await oilConfirm('This will permanently delete all oil change records for the team. Records in current view: '+count+'.',{title:'Delete all records',confirm:'Continue',danger:true})) return;
+  if(!await oilConfirm('This cannot be undone.',{title:'Confirm permanent deletion',confirm:'Delete all',danger:true})) return;
   try{
     await api('DELETE', '/api/entries');
     entries = [];
@@ -274,6 +278,7 @@ async function doSync(){
     unitProfiles=data.units && !Array.isArray(data.units)?data.units:{};serviceIntervals=data.settings||{};
     writeCachedEntries();
     updateSyncIndicator();
+    document.dispatchEvent(new CustomEvent('oillog-sync'));
     if(document.getElementById('screen-list').classList.contains('active')) renderList();
     if(document.getElementById('screen-units')?.classList.contains('active'))renderUnitsPage();
   } catch(e) { updateSyncIndicator(!navigator.onLine); }
@@ -289,6 +294,7 @@ async function fetchAllEntries(){
     unitProfiles=data.units && !Array.isArray(data.units)?data.units:{};serviceIntervals=data.settings||{};
     writeCachedEntries();
     updateSyncIndicator();
+    document.dispatchEvent(new CustomEvent('oillog-sync'));
     return entries;
   } catch(e) { updateSyncIndicator(!navigator.onLine); return entries; }
 }
@@ -455,7 +461,7 @@ async function saveEditModal(event){
   const id=editingEntryId;editSaving=true;
   const submit=event.currentTarget.querySelector('button[type=submit]');if(submit)submit.disabled=true;
   try{
-    try{await api('PUT','/api/entries/'+encodeURIComponent(id),updated);}catch(err){if(err.message!=='duplicate_record')throw err;if(!confirm('A matching oil change already exists. Save anyway?'))return;await api('PUT','/api/entries/'+encodeURIComponent(id),{...updated,confirmDuplicate:true});}
+    try{await api('PUT','/api/entries/'+encodeURIComponent(id),updated);}catch(err){if(err.message!=='duplicate_record')throw err;if(!await oilConfirm('A matching oil change already exists.',{title:'Possible duplicate',confirm:'Save anyway'}))return;await api('PUT','/api/entries/'+encodeURIComponent(id),{...updated,confirmDuplicate:true});}
     entries=entries.map(x=>String(x.id)===String(id)?updated:x);
     writeCachedEntries();
     editSaving=false;closeEditModal();
@@ -510,7 +516,7 @@ document.getElementById('entry-form').addEventListener('submit', async function(
   const now=Date.now();
   const entry={id:now+'_'+Math.random().toString(36).slice(2,8),date:dateField.value,type:currentType,unit,unitOfValue:currentUnit,value:String(value),addedBy:user?user.name:'Unknown',sent:false,createdAt:now};
   if(entries.some(row=>sameOilChange(row,entry))){
-    if(!confirm('A record with this unit, date and reading already exists. Save another record anyway?'))return;
+    if(!await oilConfirm('A record with this unit, date and reading already exists.',{title:'Possible duplicate',confirm:'Save anyway'}))return;
     entry.confirmDuplicate=true;
   }
   const submit=e.currentTarget.querySelector('button[type=submit]');
@@ -522,7 +528,7 @@ document.getElementById('entry-form').addEventListener('submit', async function(
       try{
         let result;
         try{result=await api('POST','/api/entries',entry);}
-        catch(err){if(err.message!=='duplicate_record')throw err;if(!confirm('Another matching oil change exists. Save anyway?'))return;entry.confirmDuplicate=true;result=await api('POST','/api/entries',entry);}
+        catch(err){if(err.message!=='duplicate_record')throw err;if(!await oilConfirm('Another matching oil change exists.',{title:'Possible duplicate',confirm:'Save anyway'}))return;entry.confirmDuplicate=true;result=await api('POST','/api/entries',entry);}
         entries=mergeEntries([result],entries);saved=true;
       }catch(err){
         if(['invalid_record','invalid_equipment','invalid_unit','invalid_date','invalid_reading','duplicate_record','unauthorized'].includes(err.message)){toast('Record not saved: '+err.message.replaceAll('_',' '));return;}
@@ -563,7 +569,7 @@ async function resolvePendingOilChange(id){
   const item=readOfflineQueue().find(row=>String(row.id)===String(id));
   if(!item)return;
   if(item.syncError==='duplicate_record'){
-    if(!confirm('Matching oil change exists. Save this queued record anyway?'))return;
+    if(!await oilConfirm('A matching oil change exists. Save this queued record anyway?',{title:'Possible duplicate',confirm:'Save anyway'}))return;
     item.confirmDuplicate=true;delete item.syncError;
     const queued=readOfflineQueue().map(row=>row.id===item.id?item:row);writeOfflineQueue(queued);
     await flushOfflineQueue();await doSync();renderList();return;
@@ -677,10 +683,10 @@ function formatAddedAt(ts){
 
 async function deleteEntry(id){
   if(readOfflineQueue().some(row=>String(row.id)===String(id))){
-    if(!confirm('Discard this unsynced local oil change?'))return;
+    if(!await oilConfirm('This unsynced draft will be discarded.',{title:'Discard draft?',confirm:'Discard',danger:true}))return;
     removeQueuedEntry(id);entries=entries.filter(row=>String(row.id)!==String(id));writeCachedEntries();renderList();return;
   }
-  if(!confirm('Delete this record permanently?')) return;
+  if(!await oilConfirm('This oil change record will be permanently deleted.',{title:'Delete record?',confirm:'Delete record',danger:true})) return;
   // If it has not synced yet, deleting it locally is enough — remove it from
   // the queue so it can never appear on the server later.
   if(readOfflineQueue().some(e=>e.id===id)){

@@ -2,52 +2,62 @@
   const el=id=>document.getElementById(id);
   if(!el('workspace-header'))return;
   const panels={export:['header-export','export-panel'],notifications:['header-notifications','notification-panel']};
-  let opened=null, events=[],readThrough=null, feedError=false, feedLoading=false, feedLoaded=false, generation=0, exportBusy=false, timer=null;
-  const key=()=> 'oillog_notification_read_v1_'+(user?.id||user?.username||'guest');
-  const timestamp=row=>Number(row.timestamp)||0;
-  const newest=()=>events.reduce((max,event)=>Math.max(max,timestamp(event)),0);
-  const unreadCount=()=>events.filter(row=>timestamp(row)>(readThrough??Infinity)).length;
-  function saveRead(){try{localStorage.setItem(key(),String(readThrough));}catch(e){}}
-  function restoreRead(){try{const v=localStorage.getItem(key());return v===null?null:Number(v)||0;}catch(e){return null;}}
+  let renderSignature=null, opened=null, events=[],serverAlerts=[],readIds=new Set(),feedError=false,feedLoading=false,feedLoaded=false,generation=0,exportBusy=false,timer=null;
+  const key=()=> 'oillog_attention_read_v2_'+(user?.id||user?.username||'guest');
+  const unreadCount=()=>events.filter(row=>!readIds.has(row.id)).length;
+  function saveRead(){try{localStorage.setItem(key(),JSON.stringify([...readIds].slice(-100)));}catch(e){}}
+  function restoreRead(){try{const v=JSON.parse(localStorage.getItem(key())||'[]');return new Set(Array.isArray(v)?v:[]);}catch(e){return new Set();}}
   function textNode(tag,className,text){const node=document.createElement(tag);node.className=className;node.textContent=text;return node;}
   function icon(name){const node=textNode('span','ph ph-'+name,'');node.setAttribute('aria-hidden','true');return node;}
+  function buildAlerts(){
+    if(!user){events=[];return;}
+    const queue=readOfflineQueue(),review=queue.filter(e=>e.syncError),pending=queue.filter(e=>!e.syncError);
+    const alerts=[];
+    if(review.length)alerts.push({id:'review:'+review.map(e=>e.id).sort().join(','),title:'Records need your attention',detail:review.length+' oil change(s) could not sync.',icon:'warning-circle',target:'list'});
+    if(pending.length)alerts.push({id:'pending:'+pending.map(e=>e.id).sort().join(','),title:'Waiting to sync',detail:pending.length+' oil change(s) saved on this device.',icon:'cloud-arrow-up',target:'list'});
+    const units=unitDirectory(entries,unitProfiles,serviceIntervals);
+    for(const status of ['over','warn']){
+      const group=units.filter(u=>u.status===status);
+      if(group.length)alerts.push({id:'service:'+status+':'+group.map(u=>u.type+u.unit+':'+u.next).join(','),title:status==='over'?'Service overdue':'Service due soon',detail:group.length+' unit(s) require maintenance attention.',icon:status==='over'?'warning':'clock',target:'units',filter:status});
+    }
+    const all=[...alerts,...serverAlerts];
+    events=all;saveRead();
+  }
   function renderFeed(){
     const badge=el('notification-badge'),count=unreadCount(),list=el('notification-list');
-    badge.textContent=count>29?'30':String(count);badge.classList.toggle('hidden',!count);
+    badge.textContent=String(count);badge.classList.toggle('hidden',!count);
     el('header-notifications').setAttribute('aria-label',count?'Notifications, '+count+' unread':'Notifications');
     el('notification-read').disabled=count===0;
     if(opened!=='notifications')return;
-    list.replaceChildren();
-    if(!feedLoaded&&feedLoading){list.innerHTML=loadingRows(4);return;}
-    if(feedError){const note=textNode('div','notification-message','Could not refresh notifications.');const retry=textNode('button','header-text-action','Retry');retry.type='button';retry.onclick=refresh;note.append(retry);list.append(note);}
-    if(!events.length&&!feedError){const empty=textNode('div','notification-message','No recent notifications.');empty.prepend(icon('bell-slash'));list.append(empty);}
+    const signature=JSON.stringify([events,[...readIds],feedError,feedLoaded,feedLoading&&!feedLoaded]);
+    if(signature===renderSignature&&list.firstChild)return;renderSignature=signature;list.replaceChildren();
+    if(!feedLoaded&&feedLoading&&!events.length){list.innerHTML=loadingRows(3);return;}
+    if(feedError){const note=textNode('div','notification-message','Some notifications could not be refreshed.');const retry=textNode('button','header-text-action','Retry');retry.type='button';retry.onclick=refresh;note.append(retry);list.append(note);}
+    if(!events.length&&!feedError){const empty=textNode('div','notification-message','You’re all caught up.');empty.prepend(icon('bell-slash'));list.append(empty);}
     for(const event of events){
-      const action=['added','edited','deleted','deleted_all'].includes(event.action)?event.action:'other';
-      const row=textNode('div','notification-row'+(timestamp(event)>(readThrough??Infinity)?' unread':''),'');
-      const symbol=icon(activityActionIcon(action));symbol.classList.add('notification-icon','notification-'+action);
-      const body=textNode('div','notification-body','');
-      body.append(textNode('strong','notification-title',event.description||activityActionLabel(action)),textNode('small','notification-meta',(event.user||'Unknown')+' · '+formatActivityTime(event.timestamp)));
-      row.append(symbol,body);if(timestamp(event)>(readThrough??Infinity))row.append(textNode('span','notification-unread-dot',''));
+      const row=textNode('button','notification-row attention-row'+(!readIds.has(event.id)?' unread':''),'');row.type='button';
+      const symbol=icon(event.icon);symbol.classList.add('notification-icon');const content=textNode('div','notification-body','');
+      content.append(textNode('strong','notification-title',event.title),textNode('small','notification-meta',event.detail));
+      row.append(symbol,content);if(!readIds.has(event.id))row.append(textNode('span','notification-unread-dot',''));
+      row.onclick=()=>{readIds.add(event.id);saveRead();closePanel();showScreen(event.target);if(event.filter){setUnitStatus(event.filter);const select=el('units-status-mobile');if(select)select.value=event.filter;}};
       list.append(row);
     }
   }
   async function refresh(){
     if(!user||feedLoading)return;
-    const current=generation;feedLoading=true;feedError=false;renderFeed();
+    const current=generation;feedLoading=true;feedError=false;buildAlerts();renderFeed();
     try{
       const rows=await api('GET','/api/notifications');
       if(current!==generation)return;
       if(!Array.isArray(rows))throw Error('Invalid notifications');
-      events=rows;feedLoaded=true;
-      // Existing history is visible but should not create a flood of unread alerts.
-      if(readThrough===null){readThrough=newest();saveRead();}
+      serverAlerts=rows.filter(row=>row.id&&['settings','units','list'].includes(row.target));feedLoaded=true;
     }catch(e){if(current===generation)feedError=true;}
-    finally{if(current===generation){feedLoading=false;renderFeed();}}
+    finally{if(current===generation){feedLoading=false;buildAlerts();renderFeed();}}
   }
   function stop(){
-    generation++;clearInterval(timer);timer=null;events=[];feedLoaded=false;feedLoading=false;feedError=false;readThrough=null;closePanel(false);renderFeed();
+    generation++;renderSignature=null;clearInterval(timer);timer=null;events=[];serverAlerts=[];feedLoaded=false;feedLoading=false;feedError=false;readIds=new Set();closePanel(false);renderFeed();
   }
-  function start(){stop();readThrough=restoreRead();refresh();timer=setInterval(()=>{if(!document.hidden&&navigator.onLine)refresh();},30000);}
+  function start(){stop();readIds=restoreRead();refresh();timer=setInterval(()=>{if(!document.hidden&&navigator.onLine)refresh();},30000);}
   function closePanel(focus=false){
     if(!opened)return;
     const [trigger,panel]=panels[opened];opened=null;
@@ -68,9 +78,9 @@
   document.addEventListener('oillog-auth',event=>event.detail?start():stop());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)refresh();});
   window.addEventListener('online',refresh);
-  window.addEventListener('storage',event=>{if(user&&event.key===key()){readThrough=restoreRead();renderFeed();}});
-  el('notification-read').addEventListener('click',()=>{readThrough=Math.max(readThrough||0,newest());saveRead();renderFeed();});
-  el('notification-activity').addEventListener('click',()=>{closePanel();showScreen('activity');});
+  window.addEventListener('storage',event=>{if(user&&event.key===key()){readIds=restoreRead();renderFeed();}});
+  el('notification-read').addEventListener('click',()=>{events.forEach(row=>readIds.add(row.id));saveRead();renderFeed();});
+  document.addEventListener('oillog-sync',()=>{if(user){buildAlerts();renderFeed();}});
   // Use a real CSV export with spreadsheet formula injection protection.
   function csvCell(value){
     let str=String(value??'');if(/^[\s\uFEFF]*[=+@-]/.test(str)||/^[\t\r\n]/.test(str))str="'"+str;

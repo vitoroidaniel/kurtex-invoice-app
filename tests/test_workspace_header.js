@@ -6,10 +6,10 @@ assert.equal(ctx.csvCell('a"b'),'"a""b"');
 assert.equal(ctx.csvCell('=SUM(A1)'),"\"'=SUM(A1)\"");
 assert.equal(ctx.csvCell('  +1'),"\"'  +1\"");
 assert.equal(ctx.csvCell('0123'),'"0123"');
-const readFns=source.slice(source.indexOf('const timestamp='),source.indexOf('function saveRead('));
-vm.runInContext('let events=[{timestamp:10},{timestamp:20},{timestamp:30}],readThrough=10;'+readFns+';this.count=unreadCount;this.latest=newest;',ctx);
-assert.equal(ctx.count(),2);assert.equal(ctx.latest(),30);
-vm.runInContext('readThrough=newest()',ctx);assert.equal(ctx.count(),0);
+assert.ok(source.includes("oillog_attention_read_v2_"));
+assert.ok(source.includes("Records need your attention"));
+assert.ok(source.includes("Service overdue"));
+assert.ok(!source.includes("activityActionLabel"));
 const ids=['workspace-header','header-theme','header-export','header-notifications','notification-panel','notification-list','export-panel','sync-pill','chicago-time','head-title'];
 for (const name of ['app-desktop','app-mobile']){
  const html=fs.readFileSync('static/pages/'+name+'.html','utf8');

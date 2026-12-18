@@ -118,11 +118,11 @@ def install(app, directory, load_users, save_users):
         g.security_lock = open(directory / ".security-lock", "a")
         fcntl.flock(g.security_lock, fcntl.LOCK_EX)
         g.security = json.loads(statefile.read_text()) if statefile.exists() else {}
-        for key in ("sessions", "attempts", "used_recovery"):
+        for key in ("sessions", "attempts", "used_recovery", "account_vaults"):
             g.security.setdefault(key, {})
         now = time.time()
         changed = False
-        for group, expiry in (("sessions", "expires"), ("attempts", "expires")):
+        for group, expiry in (("sessions", "expires"), ("attempts", "expires"), ("account_vaults", "expires")):
             for key, value in list(g.security[group].items()):
                 if value[expiry] <= now:
                     del g.security[group][key]
@@ -176,12 +176,155 @@ def install(app, directory, load_users, save_users):
         # Railway terminates HTTPS. Ignore arbitrary client forwarding chains.
         return request.remote_addr or "unknown"
 
+    # A separate opaque HttpOnly browser key authorizes remembered agent
+    # sessions only. The browser never gets the vault's session digests.
+    VAULT_COOKIE = "oillog_accounts"
+    def vault(create=False):
+        if realm() != "app":
+            return None, None
+        token = request.cookies.get(VAULT_COOKIE, "")
+        key = digest(token) if token and len(token) <= 100 else ""
+        data = g.security["account_vaults"].get(key)
+        if data is None and create:
+            token = secrets.token_urlsafe(32)
+            data = {"expires": int(time.time()) + 30*DAY, "slots": {}}
+            g.security["account_vaults"][digest(token)] = data
+        return token, data
+
+    def valid_slots(data):
+        if not data:
+            return {}
+        users = load_users()
+        valid = {}
+        for username, sid_key in list(data["slots"].items()):
+            row = g.security["sessions"].get(sid_key)
+            user = users.get(username)
+            if (row and user and row.get("username")==username and row.get("realm")=="app"
+                    and row.get("remember") and not row.get("pending")
+                    and row["expires"]>time.time() and allowed_role(user,"app")
+                    and row.get("fingerprint")==fingerprint(user)):
+                valid[username]=(sid_key,row,user)
+            else:
+                data["slots"].pop(username,None)
+        return valid
+
+    def vault_cookie(response, token, data):
+        if data:
+            response.set_cookie(VAULT_COOKIE, token, max_age=max(1,int(data["expires"]-time.time())),
+                                secure=True, httponly=True, samesite="Strict", path="/auth")
+        return response
+
+    def remember_session(response, username, sid):
+        token, data = vault(True)
+        if not data:
+            return response
+        valid_slots(data)
+        slots=data["slots"]
+        old=slots.get(username)
+        if old and old!=digest(sid):
+            g.security["sessions"].pop(old,None)
+        if username not in slots and len(slots)>=6:
+            # Keep existing sessions valid, but forget the oldest picker slot.
+            slots.pop(next(iter(slots)))
+        slots[username]=digest(sid)
+        row=g.security["sessions"][digest(sid)]
+        data["expires"]=max(data["expires"],row["expires"])
+        save()
+        return vault_cookie(response,token,data)
+
+    @app.get("/auth/accounts")
+    def saved_accounts():
+        if realm()!="app":
+            return error("forbidden_role",403)
+        _,data=vault()
+        slots=valid_slots(data)
+        active=session.get("user",{}).get("username")
+        return jsonify(accounts=[{"username":name,"name":user.get("name",name),"expires":row["expires"],"current":name==active}
+                                 for name,(_,row,user) in slots.items()])
+
+    @app.post("/auth/accounts/leave")
+    def leave_account():
+        if realm()!="app":
+            return error("forbidden_role",403)
+        sid=session.get("sid","")
+        row=g.security["sessions"].get(digest(sid)) if sid else None
+        response=jsonify(ok=True)
+        if row and session.get("user") and row.get("remember"):
+            response=remember_session(response,row["username"],sid)
+        elif row:
+            g.security["sessions"].pop(digest(sid),None)
+        if session.get("pending"):
+            g.security["sessions"].pop(digest(session["pending"]),None)
+        session.clear()
+        save()
+        return response
+
+    @app.post("/auth/accounts/choose")
+    def choose_account():
+        if realm()!="app":
+            return error("forbidden_role",403)
+        token,data=vault()
+        if not data or limited("account-switch:"+digest(token),60):
+            return error("saved_session_expired",401)
+        username=body().get("username")
+        if not isinstance(username,str):
+            return error("saved_session_expired",401)
+        selected=valid_slots(data).get(username)
+        if not selected:
+            return error("saved_session_expired",401)
+        old,row,user=selected
+        current_sid=session.get("sid","")
+        if current_sid and digest(current_sid)!=old:
+            previous=g.security["sessions"].get(digest(current_sid))
+            if previous and digest(current_sid) not in data["slots"].values():
+                g.security["sessions"].pop(digest(current_sid),None)
+        if session.get("pending"):
+            g.security["sessions"].pop(digest(session["pending"]),None)
+        # Rotate the selected credential, preserving its original expiry.
+        sid=secrets.token_urlsafe(32)
+        g.security["sessions"].pop(old,None)
+        row.pop("enrollment",None)
+        g.security["sessions"][digest(sid)]=row
+        data["slots"][username]=digest(sid)
+        session.clear()
+        session["sid"]=sid
+        session.permanent=True
+        session["user"]={"id":username,"username":username,"first_name":user.get("name",username),
+                         "role":"agent","method":"password","photo_url":"","auth_date":str(row["created"])}
+        save()
+        return jsonify(ok=True,user=session["user"])
+
+    @app.post("/auth/accounts/forget")
+    def forget_account():
+        if realm()!="app":
+            return error("forbidden_role",403)
+        _,data=vault()
+        username=body().get("username")
+        if not isinstance(username,str) or not data:
+            return error("saved_session_expired",401)
+        slot=data["slots"].pop(username,None)
+        if slot:
+            g.security["sessions"].pop(slot,None)
+            if session.get("sid") and digest(session["sid"])==slot:
+                session.clear()
+            save()
+        return jsonify(ok=True)
+
     def issue(username, user, remember=False):
         if not allowed_role(user, realm()):
             return error("forbidden_role", 403)
         old = session.get("sid")
         if old:
-            g.security["sessions"].pop(digest(old), None)
+            _, data = vault()
+            prior = g.security["sessions"].get(digest(old))
+            if not (data and prior and prior.get("username") != username and digest(old) in data["slots"].values()):
+                g.security["sessions"].pop(digest(old), None)
+        if realm()=="app" and not remember:
+            _, data=vault()
+            if data:
+                forgotten=data["slots"].pop(username,None)
+                if forgotten:
+                    g.security["sessions"].pop(forgotten,None)
         session.clear()
         sid = secrets.token_urlsafe(32)
         now = int(time.time())
@@ -193,7 +336,8 @@ def install(app, directory, load_users, save_users):
         session["user"] = {"id": username, "username": username, "first_name": user.get("name", username),
                            "role": user.get("role", "agent"), "method": "password", "photo_url": "", "auth_date": str(now)}
         save()
-        return jsonify(ok=True, user=session["user"])
+        response=jsonify(ok=True, user=session["user"])
+        return remember_session(response,username,sid) if remember and realm()=="app" else response
 
     def body():
         value = request.get_json(silent=True)

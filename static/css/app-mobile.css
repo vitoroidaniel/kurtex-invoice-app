@@ -390,3 +390,15 @@ html[data-theme=dark] #screen-add .add-record-btn{background:#e1e4e6;border-colo
 @media(max-width:360px){.clock-caption{font-size:9px;}.workspace-header .header-action{width:34px;}.workspace-header .head-title{font-size:15px;}}
 @media(max-height:470px) and (orientation:landscape){.workspace-header{min-height:54px;grid-template-columns:minmax(0,1fr) auto auto;}.workspace-header .header-clock{grid-column:2;grid-row:1;}.workspace-header .header-actions{grid-column:3;grid-row:1;}.workspace-header .sync-pill{display:none;}.screen:not(#screen-login){padding-bottom:14px;}}
 @media(max-width:360px){.clock-caption #chicago-date,.clock-caption>span[aria-hidden]{display:none;}}
+
+.workspace-header .header-action.export-trigger{padding:0;}
+.workspace-header .header-clock .clock-time{font-size:13px;}
+/* Unified mobile list rows, with the same surfaces and dividers. */
+#screen-list .day-group,#screen-activity .activity-group,#screen-units #units-results{background:var(--surface);border:1px solid var(--border);border-radius:9px;box-shadow:none;overflow:hidden;margin-bottom:12px;}
+#screen-list .day-label,#screen-activity .activity-day{margin:0;padding:10px 12px;background:var(--surface-2);color:var(--dim);border-bottom:1px solid var(--border);font:500 12px var(--fb);letter-spacing:0;text-transform:none;}
+#screen-list .entry,#screen-activity .activity-row,#screen-units .mobile-unit-row{min-height:60px;padding:12px;margin:0;border:0;border-bottom:1px solid var(--border);border-radius:0;box-shadow:none;background:var(--surface);font:400 13px/1.4 var(--fb);}
+#screen-list .entry:last-child,#screen-activity .activity-row:last-child,#screen-units .mobile-unit-row:last-child{border-bottom:0;}
+#screen-list .entry .type-badge,#screen-activity .activity-row .activity-icon{background:transparent;border:0;box-shadow:none;}
+#screen-list .entry .unit-num,#screen-activity .activity-main strong,#screen-units .unit-history-link{font:600 13px var(--fb);color:var(--white);}
+#screen-list .entry .meta,#screen-activity .activity-meta span{font:400 11px/1.4 var(--fb);color:var(--dim);}
+#screen-list .entry .value{font:600 13px var(--fb);}

@@ -17,7 +17,7 @@ async function refresh(){
     const verify=document.createElement('button');verify.className='btn';verify.type='button';verify.textContent='Verify';
     verify.onclick=()=>run(verify,async()=>{const result=await request('GET','/backup/verify/'+encodeURIComponent(backup.name));feedback('Verified '+result.files+' files in '+backup.name);});
     const restore=document.createElement('button');restore.className='btn';restore.type='button';restore.textContent='Restore';restore.style.marginLeft='6px';
-    restore.onclick=async()=>{const confirmation=prompt('This replaces current business data with this snapshot. A pre-restore backup will be created. Type the full snapshot filename to confirm:\n'+backup.name);if(confirmation!==backup.name)return;await run(restore,async()=>{await request('GET','/backup/verify/'+encodeURIComponent(backup.name));await request('POST','/backup/restore/'+encodeURIComponent(backup.name),{confirm:confirmation});feedback('Business data restored. Authentication unchanged. Reload the admin panel.');await refresh();});};
+    restore.onclick=async()=>{const confirmation=await oilDialog({title:'Restore backup?',message:'This replaces current business data. A pre-restore backup will be created. Type '+backup.name+' to confirm.',inputLabel:'Snapshot filename',expected:backup.name,confirm:'Restore',danger:true});if(confirmation!==backup.name)return;await run(restore,async()=>{await request('GET','/backup/verify/'+encodeURIComponent(backup.name));await request('POST','/backup/restore/'+encodeURIComponent(backup.name),{confirm:confirmation});feedback('Business data restored. Authentication unchanged. Reload the admin panel.');await refresh();});};
     actions.append(verify,restore);row.append(name,size,actions);tbody.append(row);
   }
 }

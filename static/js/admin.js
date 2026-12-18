@@ -70,7 +70,7 @@ async function api(method, path, body){
 }
 
 async function logoutAdmin(){
-  if(!confirm('Are you sure you want to logout?')) return;
+  if(!await oilConfirm('Your administrator session will end.',{title:'Sign out?',confirm:'Sign out',danger:true})) return;
   localStorage.removeItem(ADMIN_USER_KEY);
   adminUser = null;
   stopSync();
@@ -590,7 +590,7 @@ async function saveUser(){
 }
 
 async function deleteUser(username){
-  if(!confirm('Delete user @' + username + '? This cannot be undone.')) return;
+  if(!await oilConfirm('Delete @'+username+'? This cannot be undone.',{title:'Delete user?',confirm:'Delete user',danger:true})) return;
   try{
     await api('DELETE', '/api/users/' + encodeURIComponent(username));
     toast('User deleted');

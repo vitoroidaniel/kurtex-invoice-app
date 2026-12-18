@@ -45,7 +45,7 @@ async function refresh(){
       const meta=document.createElement('div');meta.className='session-meta';meta.textContent='Expires '+new Date(row.expires*1000).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
       info.append(title,meta);
       const button=document.createElement('button');button.type='button';button.className='btn security-action';button.textContent=row.current?'Sign out':'Revoke';
-      button.onclick=async()=>{if(!confirm(row.current?'Sign out this device?':'Revoke this session?'))return;button.disabled=true;try{await api('POST','/auth/security/revoke',{id:row.id});if(row.current)forceRelogin('Session revoked');else await refresh();}catch(e){msg(e.message);button.disabled=false;}};
+      button.onclick=async()=>{if(!await oilConfirm(row.current?'This device will need to sign in again.':'This session will be signed out immediately.',{title:row.current?'Sign out this device?':'Revoke session?',confirm:row.current?'Sign out':'Revoke',danger:true}))return;button.disabled=true;try{await api('POST','/auth/security/revoke',{id:row.id});if(row.current)forceRelogin('Session revoked');else await refresh();}catch(e){msg(e.message);button.disabled=false;}};
       line.append(icon,info,button);list.append(line);
     }
     if(!sessions.length)list.textContent='No active sessions.';

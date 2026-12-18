@@ -346,3 +346,28 @@ html.theme-reveal::view-transition-new(root){animation:theme-circle .42s cubic-b
 html.theme-fade body,html.theme-fade .workspace-header,html.theme-fade .sidebar,html.theme-fade .settings-pane,html.theme-fade .card,html.theme-fade .bottomnav-inner,html.theme-fade .screen,html.theme-fade button,html.theme-fade input{transition:background-color .24s,color .24s,border-color .24s;}
 html[data-theme=dark] .header-panel{box-shadow:0 16px 42px rgba(0,0,0,.42);}
 @media(prefers-reduced-motion:reduce){.header-panel,.header-action{animation:none!important;transition:none!important;}}
+
+/* Flat header: no clock tile or outlined export control. */
+.workspace-header .header-clock{padding:0;background:transparent;border:0;border-radius:0;}
+.workspace-header .header-action.export-trigger{border:0;border-radius:0;background:transparent;padding:0 5px;}
+.workspace-header .header-action:hover,.workspace-header .header-action[aria-expanded=true]{background:transparent;color:var(--white);}
+.workspace-header .header-action:focus-visible{outline:2px solid var(--focus-border);outline-offset:2px;}
+.workspace-header .clock-time{font-size:15px;letter-spacing:-.15px;}
+.workspace-header .clock-caption{font-size:10px;}
+.attention-row{width:100%;background:transparent;border:0;border-bottom:1px solid var(--border);text-align:left;cursor:pointer;font-family:var(--fb);}
+.attention-row:hover{background:var(--surface-2);}
+.attention-row .notification-icon{color:var(--amber);}
+.saved-account-picker{display:grid;gap:8px;width:100%;margin-bottom:12px;text-align:left;}
+.saved-account-heading{font:600 15px var(--fb);color:var(--white);margin:0 0 5px;}
+.saved-account-row{display:flex;align-items:center;gap:3px;border:1px solid var(--border);border-radius:8px;background:var(--surface);}
+.saved-account-choice{border:0;background:transparent;display:flex;align-items:center;gap:10px;width:100%;padding:10px;text-align:left;cursor:pointer;min-width:0;color:var(--white);}
+.saved-account-choice:hover,.saved-account-forget:hover{background:var(--surface-2);}
+.saved-account-avatar{width:35px;height:35px;border-radius:8px;background:var(--surface-2);color:var(--white);display:grid;place-items:center;font:600 14px var(--fb);flex:none;}
+.saved-account-name{flex:1;min-width:0;}
+.saved-account-name strong,.saved-account-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px var(--fb);}
+.saved-account-name small{font:400 11px var(--fb);color:var(--dim);margin-top:4px;}
+.saved-account-forget{width:34px;height:34px;flex:none;border:0;background:transparent;border-radius:6px;margin-right:4px;cursor:pointer;color:var(--dim);}
+.saved-account-add{background:transparent;border:0;cursor:pointer;padding:10px;color:var(--white);font:500 13px var(--fb);}
+.saved-account-add:hover{text-decoration:underline;}
+.settings-session-footer{display:flex;gap:18px;align-items:center;flex-wrap:wrap;}
+.settings-session-footer .account-switch{color:var(--white);}
