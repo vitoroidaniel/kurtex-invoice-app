@@ -9,8 +9,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=30">
-<link rel="stylesheet" href="css/app-desktop.css?v=30">
+<link rel="stylesheet" href="css/app-base.css?v=31">
+<link rel="stylesheet" href="css/app-desktop.css?v=31">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -73,23 +73,18 @@
 
   <!-- ── Sidebar ────────────────────────────────────────── -->
   <aside class="sidebar" id="sidebar">
-    <div class="side-brand">OIL<span>LOG</span></div>
-    <nav class="side-nav">
-      <button type="button" class="side-navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle"></span>New oil change</button>
-      <button type="button" class="side-navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list"></span>Records</button>
-      <button type="button" class="side-navbtn" data-screen="search" onclick="showScreen('search')"><span class="ph ph-magnifying-glass"></span>Search</button>
-      <button type="button" class="side-navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise"></span>Activity</button>
-      <button type="button" class="side-navbtn" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six"></span>Settings</button>
+    <div class="side-brand"><span class="side-wordmark">OIL<span>LOG</span></span></div>
+    <nav class="side-nav" aria-label="Workspace">
+      <button type="button" class="side-navbtn side-create" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus"></span><span>New oil change</span></button>
+      <button type="button" class="side-navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list-bullets"></span><span>Records</span></button>
+      <button type="button" class="side-navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise"></span><span>Activity</span></button>
     </nav>
     <div class="side-foot">
-      <div class="side-user">
-        <div class="avatar"><span class="ph ph-user"></span></div>
-        <div class="who">
-          <div class="nm userchip-name">—</div>
-          <div class="rl" id="side-role">Agent</div>
-        </div>
+      <button type="button" class="side-navbtn side-settings" data-screen="settings" onclick="showScreen('settings')"><span class="ph ph-gear-six"></span><span>Settings</span></button>
+      <div class="side-account">
+        <div class="side-user"><div class="avatar user-initials" aria-hidden="true">—</div><div class="who"><div class="nm userchip-name">—</div><div class="rl" id="side-role">Agent</div></div></div>
+        <button type="button" class="side-logout" aria-label="Sign out" title="Sign out" onclick="logout()"><span class="ph ph-sign-out"></span></button>
       </div>
-      <button type="button" class="side-logout" onclick="logout()"><span class="ph ph-sign-out"></span>Logout</button>
     </div>
   </aside>
 
@@ -125,90 +120,37 @@
         </div>
       </section>
 
-      <!-- ─ Add (two-column form) ─────────────────────────── -->
+      <!-- New oil change: only the entry form. -->
       <section class="screen" id="screen-add">
         <form id="entry-form" class="entry-workspace">
-          <div class="entry-columns">
-            <section class="entry-section" aria-labelledby="vehicle-heading">
-              <div class="entry-section-head"><h2 id="vehicle-heading">Vehicle details</h2><span class="ph ph-truck" aria-hidden="true"></span></div>
-              <div class="field">
-                <label class="field-label" id="unit-type-label">Unit type</label>
-                <div class="chip-row" role="group" aria-labelledby="unit-type-label">
-                  <button type="button" class="chip active" data-type="T" aria-pressed="true" onclick="selectType('T')"><span class="ph ph-truck"></span>Truck</button>
-                  <button type="button" class="chip" data-type="R" aria-pressed="false" onclick="selectType('R')"><span class="ph ph-wind"></span>Reefer</button>
+          <div class="entry-sheet">
+            <section class="entry-group" aria-labelledby="vehicle-heading">
+              <h2 id="vehicle-heading">Vehicle</h2>
+              <div class="entry-group-fields">
+                <div class="field">
+                  <label class="field-label" id="unit-type-label">Equipment type</label>
+                  <div class="chip-row" role="group" aria-labelledby="unit-type-label">
+                    <button type="button" class="chip active" data-type="T" aria-pressed="true" onclick="selectType('T')"><span class="ph ph-truck"></span>Truck</button>
+                    <button type="button" class="chip" data-type="R" aria-pressed="false" onclick="selectType('R')"><span class="ph ph-wind"></span>Reefer</button>
+                  </div>
                 </div>
-              </div>
-              <div class="field">
-                <label class="field-label" for="f-unit">Unit number</label>
-                <input type="text" id="f-unit" placeholder="e.g. 437 or R162" required autocomplete="off">
+                <div class="field"><label class="field-label" for="f-unit">Unit number</label><input type="text" id="f-unit" placeholder="e.g. 437 or R162" required autocomplete="off"></div>
               </div>
             </section>
-            <section class="entry-section" aria-labelledby="service-heading">
-              <div class="entry-section-head"><h2 id="service-heading">Service details</h2><span class="ph ph-wrench" aria-hidden="true"></span></div>
-              <div class="field">
-                <label class="field-label" for="f-date-trigger">Date of oil change</label>
-                <button type="button" class="date-trigger" id="f-date-trigger" onclick="openDatePicker()">
-                  <span id="f-date-display" class="placeholder">Select date</span><span class="ph ph-calendar-blank"></span>
-                </button>
-                <input type="hidden" id="f-date" required>
-              </div>
-              <div class="field">
-                <label class="field-label" for="f-value" id="f-value-label">Mileage</label>
-                <input type="number" inputmode="numeric" id="f-value" placeholder="e.g. 304670" required>
-                <div class="unit-toggle" role="group" aria-label="Measurement unit">
-                  <button type="button" class="chip active" data-unit="mi" aria-pressed="true" onclick="selectUnit('mi')">Miles</button>
-                  <button type="button" class="chip" data-unit="hr" aria-pressed="false" onclick="selectUnit('hr')">Engine hours</button>
-                </div>
+            <section class="entry-group" aria-labelledby="service-heading">
+              <h2 id="service-heading">Service</h2>
+              <div class="entry-group-fields">
+                <div class="field"><label class="field-label" for="f-date-trigger">Oil change date</label><input type="hidden" id="f-date" required><button type="button" class="workspace-date" id="f-date-trigger" data-calendar-target="f-date" data-placeholder="Select date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span id="f-date-display" data-calendar-label>Select date</span><span class="ph ph-caret-down"></span></button></div>
+                <div class="field"><label class="field-label" for="f-value" id="f-value-label">Mileage</label><div class="entry-reading"><input type="number" inputmode="numeric" id="f-value" placeholder="e.g. 304670" min="0" required><div class="unit-toggle" role="group" aria-label="Measurement unit"><button type="button" class="chip active" data-unit="mi" aria-pressed="true" onclick="selectUnit('mi')">mi</button><button type="button" class="chip" data-unit="hr" aria-pressed="false" onclick="selectUnit('hr')">hrs</button></div></div></div>
               </div>
             </section>
-          </div>
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-plus"></span> Add record</button>
+            <div class="form-actions"><button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-plus"></span>Add record</button></div>
           </div>
         </form>
-        <section class="recent-records" aria-labelledby="recent-records-title">
-          <div class="recent-head"><h2 id="recent-records-title">Recent oil changes</h2><button type="button" class="recent-view" onclick="showScreen('list')">View all records <span class="ph ph-arrow-right"></span></button></div>
-          <div class="recent-table-wrap">
-            <table class="recent-table"><thead><tr><th>Unit</th><th>Type</th><th>Service date</th><th>Recorded by</th><th>Reading</th></tr></thead><tbody id="home-recent-records"><tr><td colspan="5" class="recent-empty">No records yet.</td></tr></tbody></table>
-          </div>
-        </section>
       </section>
 
-      <!-- ─ List (stat cards + table) ─────────────────────── -->
+      <!-- Records with integrated search -->
       <section class="screen" id="screen-list">
-        <div class="stat-grid">
-          <div class="stat-card">
-            <div class="stat-top"><span class="stat-lbl">Total Records</span><span class="ph ph-list-checks stat-ico"></span></div>
-            <div class="stat-num" id="sum-count">0</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-top"><span class="stat-lbl">Trucks</span><span class="ph ph-truck stat-ico"></span></div>
-            <div class="stat-num" id="sum-trucks">0</div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-top"><span class="stat-lbl">Reefers</span><span class="ph ph-wind stat-ico"></span></div>
-            <div class="stat-num" id="sum-reefers">0</div>
-          </div>
-        </div>
-
-        <div class="list-toolbar">
-          <div class="filters">
-            <div class="filter-pill active" data-scope="mine" onclick="setScope('mine')">Mine</div>
-            <div class="filter-pill" data-scope="all" onclick="setScope('all')">All</div>
-            <div class="filter-pill active" data-filter="all" onclick="setFilter('all')">All types</div>
-            <div class="filter-pill" data-filter="T" onclick="setFilter('T')">Truck</div>
-            <div class="filter-pill" data-filter="R" onclick="setFilter('R')">Reefer</div>
-          </div>
-          <div class="toolbar-actions">
-            <button class="btn wipe-btn hidden" id="wipe-btn" onclick="wipeAll()"><span class="ph ph-trash"></span>Wipe all</button>
-          </div>
-        </div>
-
-        <div id="list-container"></div>
-      </section>
-
-      <!-- ─ Search / Unit history ───────────────────────── -->
-      <section class="screen" id="screen-search">
         <div class="search-panel">
           <div class="search-fields">
             <div class="field search-key-field"><label class="field-label" for="search-unit">Unit search</label><div class="search-input"><span class="ph ph-magnifying-glass"></span><input type="text" id="search-unit" placeholder="Search by unit number" autocomplete="off" oninput="renderSearch()"></div></div>
@@ -216,9 +158,9 @@
             <div class="field"><label class="field-label" for="search-to-trigger">To</label><input type="hidden" id="search-to"><button type="button" class="workspace-date" id="search-to-trigger" data-calendar-target="search-to" data-placeholder="Any date" aria-haspopup="dialog" aria-expanded="false" aria-controls="desktop-date-popover" onclick="openWorkspaceCalendar(this)"><span class="ph ph-calendar-blank"></span><span data-calendar-label>Any date</span><span class="ph ph-caret-down"></span></button></div>
             <div class="field search-type-field"><span class="field-label">Equipment type</span><div class="workspace-segments" role="group" aria-label="Equipment type"><button type="button" class="active" data-search-type="all" aria-pressed="true" onclick="setSearchType('all')">All</button><button type="button" data-search-type="T" aria-pressed="false" onclick="setSearchType('T')"><span class="ph ph-truck"></span>Truck</button><button type="button" data-search-type="R" aria-pressed="false" onclick="setSearchType('R')"><span class="ph ph-wind"></span>Reefer</button></div></div>
           </div>
-          <div class="search-quick"><div class="search-presets"><button type="button" data-search-range="today" onclick="setSearchRange('today')">Today</button><button type="button" data-search-range="yesterday" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" data-search-range="week" onclick="setSearchRange('week')">This week</button><button type="button" data-search-range="month" onclick="setSearchRange('month')">This month</button></div><button type="button" class="search-reset" onclick="clearSearch()"><span class="ph ph-arrow-counter-clockwise"></span>Reset filters</button></div>
+          <div class="search-quick"><div class="record-scope workspace-segments" role="group" aria-label="Record ownership"><button type="button" data-scope="all" class="active" aria-pressed="true" onclick="setScope('all')">All records</button><button type="button" data-scope="mine" aria-pressed="false" onclick="setScope('mine')">My records</button></div><div class="search-presets"><button type="button" data-search-range="today" onclick="setSearchRange('today')">Today</button><button type="button" data-search-range="yesterday" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" data-search-range="week" onclick="setSearchRange('week')">This week</button><button type="button" data-search-range="month" onclick="setSearchRange('month')">This month</button></div><button type="button" class="search-reset" onclick="clearSearch()"><span class="ph ph-arrow-counter-clockwise"></span>Reset filters</button></div>
         </div>
-        <div class="search-results-head"><div><strong id="search-results-title">Search results</strong></div><div class="search-stat-grid" aria-label="Result totals"><div><strong id="search-count" aria-live="polite">0</strong><span>Records</span></div><div><strong id="search-units">0</strong><span>Units</span></div><div><strong id="search-trucks">0</strong><span>Trucks</span></div><div><strong id="search-reefers">0</strong><span>Reefers</span></div></div></div>
+        <div class="search-results-head"><div><strong id="search-results-title">Records</strong></div><div class="search-stat-grid" aria-label="Result totals"><div><strong id="search-count" aria-live="polite">0</strong><span>Records</span></div><div><strong id="search-units">0</strong><span>Units</span></div><div><strong id="search-trucks">0</strong><span>Trucks</span></div><div><strong id="search-reefers">0</strong><span>Reefers</span></div></div></div>
         <div id="search-results"></div>
       </section>
 
@@ -239,30 +181,21 @@
 
       <!-- ─ Settings ──────────────────────────────────────── -->
       <section class="screen" id="screen-settings">
-        <div class="workspace-settings">
-          <section class="workspace-settings-section">
-            <div class="settings-heading"><h2>Profile</h2><p>Manage your personal information.</p></div>
-            <div class="settings-body">
-              <div class="workspace-setting-row"><div><label for="s-name">Display name</label><p>The name shown on new oil change records.</p></div><input type="text" id="s-name" placeholder="Your name" maxlength="80" onchange="saveName()"></div>
-              <div class="workspace-setting-row"><div><span>Username</span></div><strong id="settings-username">—</strong></div>
-              <div class="workspace-setting-row"><div><span>Role</span></div><strong id="settings-role">Agent</strong></div>
-            </div>
+        <div class="settings-layout">
+          <section class="settings-pane" aria-labelledby="settings-profile-title">
+            <h2 id="settings-profile-title">Your profile</h2>
+            <div class="profile-summary"><div class="profile-avatar user-initials" aria-hidden="true">—</div><div><strong class="userchip-name">—</strong><span id="settings-role">Agent</span></div></div>
+            <div class="settings-line"><label for="s-name">Display name</label><input type="text" id="s-name" maxlength="80" onchange="saveName()" autocomplete="name"></div>
+            <div class="settings-line"><span>Username</span><strong id="settings-username">—</strong></div>
+            <div class="settings-line"><span>Sign-in method</span><strong id="settings-login-method">—</strong></div>
           </section>
-          <section class="workspace-settings-section">
-            <div class="settings-heading"><h2>Appearance</h2><p>Customize this workspace on your device.</p></div>
-            <div class="settings-body">
-              <div class="workspace-setting-row"><div><label for="settings-theme">Color theme</label><p>Light or dark appearance.</p></div><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
-              <div class="workspace-setting-row"><div><span>Time zone</span><p>Service dates and activity use Central Time.</p></div><strong>America/Chicago</strong></div>
-            </div>
-          </section>
-          <section class="workspace-settings-section">
-            <div class="settings-heading"><h2>Account &amp; workspace</h2><p>Your sign-in and OILLOG information.</p></div>
-            <div class="settings-body">
-              <div class="workspace-setting-row"><div><span>Sign-in method</span></div><strong id="settings-login-method">—</strong></div>
-              <div class="workspace-setting-row"><div><span>Your entries</span></div><strong id="settings-total">0</strong></div>
-              <div class="workspace-setting-row"><div><span>App version</span></div><strong data-build>30</strong></div>
-              <div class="workspace-setting-row"><div><span>Sign out</span><p>Ends this workspace session only.</p></div><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
-            </div>
+          <section class="settings-pane" aria-labelledby="settings-preferences-title">
+            <h2 id="settings-preferences-title">Preferences</h2>
+            <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
+            <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
+            <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
+            <div class="settings-line"><span>App version</span><strong data-build>31</strong></div>
+            <div class="settings-line settings-signout-row"><span>Session</span><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out"></span>Sign out</button></div>
           </section>
         </div>
       </section>
@@ -270,7 +203,7 @@
   </main>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/app.js?v=30"></script>
+<script src="js/app.js?v=31"></script>
 </body>
 </html>
 

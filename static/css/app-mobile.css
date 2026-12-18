@@ -66,30 +66,30 @@ p.page-sub{font-size:12px;margin:0 0 14px;}
 .screen-list-actions{padding-top:14px;}
 
 /* ── Search: compact, phone-first layout ───────────────── */
-#screen-search{overflow-y:auto;}
-#screen-search .topbar{position:sticky;top:0;}
+#screen-list{overflow-y:auto;}
+#screen-list .topbar{position:sticky;top:0;}
 .search-stat-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-bottom:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;}
 .search-stat{min-width:0;padding:8px 3px 7px;text-align:center;border-right:1px solid var(--border);}
 .search-stat:last-child{border-right:0;}
 .search-stat span{display:block;font-size:7.5px;line-height:1.1;font-weight:700;letter-spacing:.45px;color:var(--dim);white-space:nowrap;}
 .search-stat strong{display:block;margin-top:3px;font-family:var(--fd);font-size:18px;line-height:1;color:var(--navy);}
-#screen-search .search-panel{padding:10px;margin-bottom:8px;border-radius:10px;}
-#screen-search .search-panel .field{margin-bottom:8px;}
-#screen-search .search-panel .field:last-child{margin-bottom:0;}
-#screen-search .search-panel input[type=text],#screen-search .search-panel input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:38px;padding:8px 9px;font-size:13px;line-height:20px;}
-#screen-search .search-panel input[type=date]{-webkit-appearance:none;appearance:none;}
-#screen-search .search-panel .field-label{font-size:9px;margin-bottom:4px;}
+#screen-list .search-panel{padding:10px;margin-bottom:8px;border-radius:10px;}
+#screen-list .search-panel .field{margin-bottom:8px;}
+#screen-list .search-panel .field:last-child{margin-bottom:0;}
+#screen-list .search-panel input[type=text],#screen-list .search-panel input[type=date]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;height:38px;padding:8px 9px;font-size:13px;line-height:20px;}
+#screen-list .search-panel input[type=date]{-webkit-appearance:none;appearance:none;}
+#screen-list .search-panel .field-label{font-size:9px;margin-bottom:4px;}
 .search-date-row{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:7px;width:100%;min-width:0;}
 .search-date-row .field{min-width:0;width:100%;}
 .search-date-row input{overflow:hidden;}
-#screen-search .chip-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;}
-#screen-search .chip{min-width:0;padding:8px 5px;font-size:10px;min-height:34px;text-align:center;}
+#screen-list .chip-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;}
+#screen-list .chip{min-width:0;padding:8px 5px;font-size:10px;min-height:34px;text-align:center;}
 .search-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:3px;}
 .search-quick button{min-width:0;padding:6px 3px;font-size:9px;min-height:30px;white-space:nowrap;}
 .search-quick button:last-child{grid-column:span 4;}
 .search-results-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px;margin:1px 0 6px;font-size:12px;}
 #search-results{padding-bottom:18px;}
-#screen-search .entry{margin-bottom:5px;}
+#screen-list .entry{margin-bottom:5px;}
 
 /* Activity also gets the same predictable mobile scrolling behavior. */
 #screen-activity{overflow-y:auto;}
@@ -315,3 +315,8 @@ button.unit-history-link{border:0;background:none;padding:0;color:inherit;font:i
 #screen-activity .activity-meta span+span:before{content:'•';position:absolute;left:-7px;color:var(--faint);}
 #screen-activity .activity-action{align-self:center;font-size:7px;padding:4px 6px;border-radius:999px;min-width:43px;text-align:center;}
 #screen-activity .activity-empty{padding:38px 16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow);}
+
+/* Combined record scope on the mobile Records tab. */
+.record-scope-mobile{display:flex;gap:6px;margin:8px 0;}
+.record-scope-mobile .filter-pill{flex:1;font:600 12px var(--fb);cursor:pointer;}
+#screen-list .search-panel .search-quick{margin-top:6px;}

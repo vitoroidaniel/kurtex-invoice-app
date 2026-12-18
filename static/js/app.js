@@ -6,14 +6,14 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '30';
+const APP_BUILD = '31';
 
 let user = null;
 let entries = [];
 let currentType = 'T';
 let currentUnit = 'mi';
 let currentFilter = 'all';
-let currentScope = 'mine';
+let currentScope = 'all';
 let searchType = 'all';
 let searchResults = [];
 let activityEntries = [];
@@ -70,7 +70,6 @@ function readCachedEntries(){
 function writeCachedEntries(){
   if(!user) return;
   try { localStorage.setItem(userCacheKey(), JSON.stringify(entries)); } catch(e) {}
-  renderHomeRecentRecords();
 }
 function userQueueKey(){ return OFFLINE_QUEUE_KEY + '_' + (user?.id || user?.username || 'guest'); }
 function readOfflineQueue(){
@@ -306,6 +305,8 @@ async function enterApp(){
     fDateDisp.textContent = d.toLocaleDateString('en-US',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
     fDateDisp.classList.remove('placeholder');
   }
+  updateWorkspaceDateLabels();
+  updateProfileInitials();
   updateChicagoClock();
   showScreen('add');
   entries = readCachedEntries();
@@ -319,21 +320,22 @@ async function enterApp(){
 // Screen titles for the desktop header (mobile keeps its own in-screen topbars).
 const SCREEN_META = {
   add:      { title:'New oil change',  sub:'Record the service details from your shop invoice.' },
-  list:     { title:'Oil change list', sub:'Every record logged by the team.' },
-  search:   { title:'Search records',  sub:'Find units, filter dates, and open unit history.' },
+  list:     { title:'Records', sub:'Find and manage oil change records.' },
   activity: { title:'Activity',        sub:'Recent changes made in OILLOG.' },
   settings: { title:'Settings',        sub:'Your profile and workspace details.' },
   login:    { title:'Sign in',         sub:'' },
 };
 
 function showScreen(name){
+  if(name==='search')name='list';
   if(isDesktop()&&!document.getElementById('edit-record-overlay')?.classList.contains('hidden'))closeEditModal();
   closeWorkspaceCalendar(false);
   closeWorkspaceSelect(false);
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-'+name).classList.add('active');
+  if(isDesktop())document.querySelector('.content')?.scrollTo(0,0);
   document.querySelectorAll('.navbtn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
-  document.querySelectorAll('.side-navbtn').forEach(b=>b.classList.toggle('active', b.dataset.screen===name));
+  document.querySelectorAll('.side-navbtn').forEach(b=>{const active=b.dataset.screen===name;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   // Desktop header reflects the active screen
   const meta = SCREEN_META[name];
   const headTitle = document.getElementById('head-title');
@@ -342,9 +344,7 @@ function showScreen(name){
     const sub=document.getElementById('head-sub');if(sub)sub.textContent=meta.sub;
     const icon=document.getElementById('head-icon');if(icon)icon.className='ph ph-'+({add:'plus-circle',list:'list',search:'magnifying-glass',activity:'clock-counter-clockwise',settings:'gear-six'}[name]||'squares-four')+' header-section-icon';
   }
-  if(name==='add') renderHomeRecentRecords();
-  if(name==='list'){ fetchAllEntries().then(list=>{ entries=list; renderList(); }); }
-  if(name==='search'){ fetchAllEntries().then(list=>{ entries=list; renderSearch(); }); }
+  if(name==='list'){ renderList(); fetchAllEntries().then(list=>{ entries=list; if(document.getElementById('screen-list')?.classList.contains('active'))renderList(); }); }
   if(name==='activity'){ loadActivity(); }
   updateListQuickActions(name);
   if(name==='settings') renderSettings();
@@ -430,7 +430,6 @@ async function saveEditModal(event){
     writeCachedEntries();
     editSaving=false;closeEditModal();
     renderList();
-    if(document.getElementById('screen-search')?.classList.contains('active')) renderSearch();
     toast('✓ Changes saved');
   }catch(err){ toast(navigator.onLine ? 'Error saving changes' : 'Offline — changes not saved'); }finally{editSaving=false;if(submit)submit.disabled=false;}
 }
@@ -467,7 +466,7 @@ document.getElementById('entry-form').addEventListener('submit', async function(
   const unit = document.getElementById('f-unit').value.trim();
   const valueRaw = document.getElementById('f-value').value.trim();
   const value = Number(valueRaw);
-  if(!dateField.value){ toast('⚠ Select the oil change date first'); openDatePicker(); return; }
+  if(!dateField.value){ toast('⚠ Select the oil change date first'); if(isDesktop())openWorkspaceCalendar(document.getElementById('f-date-trigger'));else openDatePicker(); return; }
   if(!unit){ toast('⚠ Enter a unit number'); document.getElementById('f-unit').focus(); return; }
   if(!valueRaw || !Number.isFinite(value) || value < 0){ toast('⚠ Enter a valid mileage / engine hours value'); document.getElementById('f-value').focus(); return; }
   if(dateField.value > chicagoTodayISO()){ toast('⚠ Date cannot be in the future'); return; }
@@ -491,46 +490,43 @@ function setFilter(f){
 }
 function setScope(s){
   currentScope = s;
-  document.querySelectorAll('.filter-pill[data-scope]').forEach(p=>p.classList.toggle('active', p.dataset.scope===s));
+  updateRecordScope();
   renderList();
 }
 
+function updateRecordScope(){
+  document.querySelectorAll('[data-scope]').forEach(p=>{const active=p.dataset.scope===currentScope;p.classList.toggle('active',active);if(p.tagName==='BUTTON')p.setAttribute('aria-pressed',String(active));});
+}
 function typeIcon(t){ return t==='T' ? 'truck' : 'wind'; }
 function unitSuffix(u){ return u==='hr' ? 'hrs' : 'mi'; }
 function typeLabel(t){ return t==='T' ? 'Truck' : 'Reefer'; }
 
-// Desktop home uses the already-synced record list; no additional API calls.
-function renderHomeRecentRecords(){
-  const body=document.getElementById('home-recent-records');
-  if(!body || !document.getElementById('screen-add')?.classList.contains('active')) return;
-  const latest=[...entries].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)||String(b.date||'').localeCompare(String(a.date||''))).slice(0,5);
-  const frag=document.createDocumentFragment();
-  for(const entry of latest){
-    const tr=document.createElement('tr');
-    const reading=Number(entry.value);
-    [entry.unit||'—',typeLabel(entry.type),entry.date?formatDate(entry.date):'—',entry.addedBy||'—',Number.isFinite(reading)?reading.toLocaleString('en-US')+' '+unitSuffix(entry.unitOfValue):'—'].forEach(value=>{
-      const td=document.createElement('td');td.textContent=value;tr.append(td);
-    });
-    frag.append(tr);
-  }
-  if(!latest.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='recent-empty';td.textContent='No records yet.';tr.append(td);frag.append(tr);}
-  body.replaceChildren(frag);
-}
-
+let lastRecordRender=null;
 function renderList(){
-  const container = document.getElementById('list-container');
-  let filtered = entries.filter(e => currentFilter==='all' || e.type===currentFilter);
-  if(currentScope==='mine' && user) filtered = filtered.filter(e => e.addedBy===user.name);
-  filtered.sort((a,b)=> b.date.localeCompare(a.date) || (b.createdAt||0)-(a.createdAt||0));
-
-  setCount('sum-count', filtered.length);
-  setCount('sum-trucks', filtered.filter(e=>e.type==='T').length);
-  setCount('sum-reefers', filtered.filter(e=>e.type==='R').length);
-
+  const container=document.getElementById('search-results')||document.getElementById('list-container');
+  if(!container)return;
+  const merged=Boolean(document.getElementById('search-unit'));
+  const filtered=getVisibleList().sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
+  if(merged){
+    updateWorkspaceDateLabels();updateRecordScope();
+    searchResults=filtered;
+    setCount('search-count',filtered.length);
+    setCount('search-units',new Set(filtered.map(e=>String(e.unit||'').toLowerCase())).size);
+    setCount('search-trucks',filtered.filter(e=>e.type==='T').length);
+    setCount('search-reefers',filtered.filter(e=>e.type==='R').length);
+  }else{
+    setCount('sum-count',filtered.length);
+    setCount('sum-trucks',filtered.filter(e=>e.type==='T').length);
+    setCount('sum-reefers',filtered.filter(e=>e.type==='R').length);
+  }
+  // Background sync should not replace identical rows or steal focus.
+  const sig=JSON.stringify(filtered);
+  if(lastRecordRender===sig&&container.firstChild)return;
+  lastRecordRender=sig;
   if(filtered.length===0){
     container.innerHTML = isDesktop()
-      ? `<div class="table-empty"><span class="ph ph-tray"></span><p>No records yet.<br>Open the add form to log the first oil change.</p></div>`
-      : `<div class="empty-state"><span class="ph ph-tray"></span><p>No records yet.<br>Add your first oil change from the "Add" tab.</p></div>`;
+      ? `<div class="table-empty"><span class="ph ph-tray"></span><p>No matching records.<br>Change your filters or add an oil change.</p></div>`
+      : `<div class="empty-state"><span class="ph ph-tray"></span><p>No matching records.<br>Change your filters or add an oil change.</p></div>`;
     return;
   }
   if(isDesktop()){ renderTable(container, filtered); return; }
@@ -546,12 +542,12 @@ function renderList(){
         <div class="entry">
           <div class="type-badge"><span class="ph ph-${typeIcon(e.type)}"></span></div>
           <div class="info">
-            <button class="unit-num unit-history-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button>
+            <button class="unit-num unit-history-link" type="button" data-unit="${escapeHtml(String(e.unit||''))}" onclick="showUnitHistory(this.dataset.unit)">#${escapeHtml(e.unit)}</button>
             <div class="meta">${typeLabel(e.type)} · ${escapeHtml(e.addedBy)} · added ${formatAddedAt(e.createdAt)}</div>
           </div>
           <div class="value">${Number(e.value).toLocaleString('en-US')}<small>${unitSuffix(e.unitOfValue)}</small></div>
-          <button class="edit-mini" onclick="editEntry('${e.id}')" title="Edit"><span class="ph ph-pencil-simple"></span></button>
-          <button class="del" onclick="deleteEntry('${e.id}')"><span class="ph ph-x"></span></button>
+          <button class="edit-mini" data-record-id="${escapeHtml(String(e.id))}" onclick="editEntry(this.dataset.recordId)" title="Edit"><span class="ph ph-pencil-simple"></span></button>
+          <button class="del" data-record-id="${escapeHtml(String(e.id))}" onclick="deleteEntry(this.dataset.recordId)"><span class="ph ph-x"></span></button>
         </div>
       `).join('')}
     </div>
@@ -581,11 +577,11 @@ function renderTable(container, filtered){
             <tr>
               <td class="mono">${formatDate(e.date)}</td>
               <td><span class="type-tag"><span class="ph ph-${typeIcon(e.type)}"></span>${typeLabel(e.type)}</span></td>
-              <td class="mono strong"><button class="unit-history-link table-unit-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button></td>
+              <td class="mono strong"><button class="unit-history-link table-unit-link" type="button" data-unit="${escapeHtml(String(e.unit||''))}" onclick="showUnitHistory(this.dataset.unit)">#${escapeHtml(e.unit)}</button></td>
               <td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td>
               <td class="dim">${escapeHtml(e.addedBy)}</td>
               <td class="dim">${formatAddedAt(e.createdAt)}</td>
-              <td class="actions"><button class="row-edit" title="Edit record" aria-label="Edit record" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button><button class="row-del" title="Delete" onclick="deleteEntry('${e.id}')"><span class="ph ph-trash"></span></button></td>
+              <td class="actions"><button class="row-edit" title="Edit record" aria-label="Edit record" data-record-id="${escapeHtml(String(e.id))}" onclick="editEntry(this.dataset.recordId)"><span class="ph ph-pencil-simple"></span></button><button class="row-del" title="Delete" data-record-id="${escapeHtml(String(e.id))}" onclick="deleteEntry(this.dataset.recordId)"><span class="ph ph-trash"></span></button></td>
             </tr>
           `).join('')}
         </tbody>
@@ -652,41 +648,22 @@ function setSearchRange(kind){
 }
 function clearSearch(){
   ['search-unit','search-from','search-to'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  currentScope='all';
   setSearchType('all');
 }
 function getSearchResults(){
   const q=(document.getElementById('search-unit')?.value||'').trim().toLowerCase();
   const from=document.getElementById('search-from')?.value||''; const to=document.getElementById('search-to')?.value||'';
   return entries.filter(e=>{
+    if(currentScope==='mine'&&user&&e.addedBy!==user.name)return false;
     if(q && !String(e.unit||'').toLowerCase().includes(q)) return false;
     if(from && e.date<from) return false; if(to && e.date>to) return false;
     if(searchType!=='all' && e.type!==searchType) return false;
     return true;
   }).sort((a,b)=>b.date.localeCompare(a.date)||(b.createdAt||0)-(a.createdAt||0));
 }
-function renderSearch(){
-  updateWorkspaceDateLabels();
-  const results=getSearchResults(); searchResults=results;
-  setCount('search-count',results.length);
-  setCount('search-units',new Set(results.map(e=>String(e.unit||'').toLowerCase())).size);
-  setCount('search-trucks',results.filter(e=>e.type==='T').length);
-  setCount('search-reefers',results.filter(e=>e.type==='R').length);
-  const sub=document.getElementById('search-results-sub'); if(sub) sub.textContent=isDesktop()? (results.length===1?'1 matching record':results.length+' matching records'):results.length===1?'1 matching record':'Click a unit to open its history.';
-  const out=document.getElementById('search-results'); if(!out)return;
-  if(!results.length){out.innerHTML='<div class="table-empty"><span class="ph ph-magnifying-glass"></span><p>No matching records.<br>Try a different unit or date range.</p></div>';return;}
-  out.innerHTML=isDesktop()?`<div class="table-wrap"><table class="data"><thead><tr><th>Date</th><th>Type</th><th>Unit</th><th class="num">Reading</th><th>Added by</th><th>Logged</th><th></th></tr></thead><tbody>${results.map(e=>`<tr><td class="mono">${formatDate(e.date)}</td><td><span class="type-tag"><span class="ph ph-${typeIcon(e.type)}"></span>${typeLabel(e.type)}</span></td><td class="mono strong"><button class="unit-history-link table-unit-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button></td><td class="num">${Number(e.value).toLocaleString('en-US')} <small>${unitSuffix(e.unitOfValue)}</small></td><td class="dim">${escapeHtml(e.addedBy)}</td><td class="dim">${formatAddedAt(e.createdAt)}</td><td class="actions"><button class="row-edit" title="Edit record" aria-label="Edit record" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button></td></tr>`).join('')}</tbody></table></div>`:results.map(e=>`<div class="entry"><div class="type-badge"><span class="ph ph-${typeIcon(e.type)}"></span></div><div class="info"><button class="unit-num unit-history-link" type="button" onclick='showUnitHistory(${JSON.stringify(e.unit)})'>#${escapeHtml(e.unit)}</button><div class="meta">${typeLabel(e.type)} · ${escapeHtml(e.addedBy)}</div></div><div class="value">${Number(e.value).toLocaleString('en-US')}<small>${unitSuffix(e.unitOfValue)}</small></div><button class="edit-mini" onclick="editEntry('${e.id}')"><span class="ph ph-pencil-simple"></span></button></div>`).join('');
-}
-async function exportSearchXLSX(){
-  const oldFilter=currentFilter, oldScope=currentScope;
-  const list=searchResults.length?searchResults:getSearchResults();
-  if(!list.length){toast('No records');return;}
-  // Export the actual search result set, independent of Records tab filters.
-  const rows=[...list].sort((a,b)=>a.date.localeCompare(b.date));
-  const wb=new ExcelJS.Workbook(); const ws=wb.addWorksheet('Search Results',{views:[{state:'frozen',ySplit:1}]});
-  ws.columns=[{header:'Date',key:'date',width:13},{header:'Unit Type',key:'type',width:12},{header:'Unit Number',key:'unit',width:14},{header:'Value',key:'value',width:14},{header:'Unit',key:'unitOfValue',width:10},{header:'Added By',key:'addedBy',width:18}];
-  rows.forEach(e=>ws.addRow({date:e.date,type:typeLabel(e.type),unit:e.unit,value:Number(e.value),unitOfValue:e.unitOfValue==='hr'?'Hours':'Miles',addedBy:e.addedBy}));
-  const buf=await wb.xlsx.writeBuffer(); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download='oillog-search.xlsx'; a.click(); URL.revokeObjectURL(a.href); toast('Excel downloaded');
-}
+function renderSearch(){renderList();}
+async function exportSearchXLSX(){return exportXLSX();}
 async function loadActivity(){
   const box=document.getElementById('activity-list'); if(!box)return;
   try{ activityEntries=await api('GET','/api/activity'); renderActivity(); }catch(e){ box.innerHTML='<div class="table-empty"><span class="ph ph-warning"></span><p>Activity could not be loaded.</p></div>'; }
@@ -753,6 +730,7 @@ function buildListText(list){
 function formatShortDate(iso){ const [y,m,d] = iso.split('-'); return `${m}/${d}`; }
 
 function getVisibleList(){
+  if(document.getElementById('search-unit'))return getSearchResults();
   let filtered = entries.filter(e => currentFilter==='all' || e.type===currentFilter);
   if(currentScope==='mine' && user) filtered = filtered.filter(e => e.addedBy===user.name);
   return filtered;
@@ -843,6 +821,10 @@ function closeUnitHistory(e){
   if(overlay) overlay.classList.add('hidden');
 }
 
+function updateProfileInitials(){
+  const initials=(user?.name||user?.username||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0].toUpperCase()).join('')||'—';
+  document.querySelectorAll('.user-initials').forEach(el=>el.textContent=initials);
+}
 function renderSettings(){
   const theme=document.getElementById('settings-theme');if(theme){theme.value=document.documentElement.dataset.theme||'light';syncWorkspaceSelect(theme);}
   document.getElementById('settings-total').textContent = user ? entries.filter(e=>e.addedBy===user.name).length : 0;
@@ -858,6 +840,7 @@ async function saveName(){
   }
   user.name = name; saveUserLocal(user);
   document.querySelectorAll('.userchip-name').forEach(n => { n.textContent = user.name; });
+  updateProfileInitials();
   toast('Name updated');
 }
 
@@ -878,8 +861,8 @@ function updateWorkspaceDateLabels(){
   });
 }
 function workspaceDateAllowed(id,value){
-  if(!value)return id!=='edit-date';
-  if(id==='edit-date')return value<=chicagoTodayISO();
+  if(!value)return id!=='edit-date'&&id!=='f-date';
+  if(id==='edit-date'||id==='f-date')return value<=chicagoTodayISO();
   const group=id.startsWith('activity-')?'activity':'search';
   const from=document.getElementById(group+'-from')?.value||'',to=document.getElementById(group+'-to')?.value||'';
   return !(id===group+'-from'&&to&&value>to)&&!(id===group+'-to'&&from&&value<from);
@@ -945,7 +928,7 @@ function renderWorkspaceCalendar(){
     button.onclick=()=>chooseWorkspaceDate(iso);
     grid.append(button);
   }
-  document.getElementById('workspace-calendar-clear').classList.toggle('hidden',id==='edit-date');
+  document.getElementById('workspace-calendar-clear').classList.toggle('hidden',id==='edit-date'||id==='f-date');
   document.getElementById('workspace-calendar-today').disabled=!workspaceDateAllowed(id,today);
 }
 function chooseWorkspaceDate(value){

@@ -13,8 +13,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=30">
-<link rel="stylesheet" href="css/app-mobile.css?v=30">
+<link rel="stylesheet" href="css/app-base.css?v=31">
+<link rel="stylesheet" href="css/app-mobile.css?v=31">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -131,43 +131,22 @@
     </form>
   </div>
 
-  <!-- ── List ────────────────────────────────────────────── -->
-  <div class="screen" id="screen-list">
-    <div class="topbar"><div class="brand brand-short">LIST</div></div>
-    <div class="summary-bar">
-      <div><div class="num" id="sum-count">0</div><div class="lbl">records</div></div>
-    </div>
-    <div class="filters">
-      <div class="filter-pill active" data-scope="mine" onclick="setScope('mine')">Mine</div>
-      <div class="filter-pill" data-scope="all" onclick="setScope('all')">All</div>
-    </div>
-    <div class="filters">
-      <div class="filter-pill active" data-filter="all" onclick="setFilter('all')">All types</div>
-      <div class="filter-pill" data-filter="T" onclick="setFilter('T')">Truck</div>
-      <div class="filter-pill" data-filter="R" onclick="setFilter('R')">Reefer</div>
-    </div>
-    <div id="list-container"></div>
-    <div class="btn-row" style="margin-top:10px;">
-      <button class="btn wipe-btn hidden" id="wipe-btn" style="flex:1;border-color:var(--red);color:var(--red);background:transparent;" onclick="wipeAll()"><span class="ph ph-trash"></span>Wipe all</button>
-    </div>
-  </div>
-
   <!-- ─ Search / Unit history ───────────────────────── -->
-  <div class="screen" id="screen-search">
-    <div class="topbar"><div class="brand brand-short">SEARCH</div></div>
-    <div class="search-stat-strip" aria-label="Search statistics">
+  <div class="screen" id="screen-list">
+    <div class="topbar"><div class="brand brand-short">RECORDS</div></div>
+    <div class="search-stat-strip" aria-label="Record statistics">
       <div class="search-stat"><span>RECORDS</span><strong id="search-count">0</strong></div>
       <div class="search-stat"><span>UNITS</span><strong id="search-units">0</strong></div>
       <div class="search-stat"><span>TRUCKS</span><strong id="search-trucks">0</strong></div>
       <div class="search-stat"><span>REEFERS</span><strong id="search-reefers">0</strong></div>
     </div>
     <div class="search-panel card">
-      <div class="field"><label class="field-label"><span class="ph ph-magnifying-glass"></span>Unit</label><input type="text" id="search-unit" placeholder="Unit number" autocomplete="off"></div>
-      <div class="search-date-row"><div class="field"><label class="field-label">From</label><input type="date" id="search-from"></div><div class="field"><label class="field-label">To</label><input type="date" id="search-to"></div></div>
+      <div class="field"><label class="field-label"><span class="ph ph-magnifying-glass"></span>Unit</label><input type="text" id="search-unit" placeholder="Unit number" autocomplete="off" oninput="renderSearch()"></div>
+      <div class="search-date-row"><div class="field"><label class="field-label">From</label><input type="date" id="search-from" onchange="renderSearch()"></div><div class="field"><label class="field-label">To</label><input type="date" id="search-to" onchange="renderSearch()"></div></div>
       <div class="field"><label class="field-label">Type</label><div class="chip-row"><div class="chip active" data-search-type="all" onclick="setSearchType('all')">All</div><div class="chip" data-search-type="T" onclick="setSearchType('T')">Truck</div><div class="chip" data-search-type="R" onclick="setSearchType('R')">Reefer</div></div></div>
-      <div class="search-quick"><button type="button" onclick="setSearchRange('today')">Today</button><button type="button" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" onclick="setSearchRange('week')">Week</button><button type="button" onclick="setSearchRange('month')">Month</button><button type="button" onclick="clearSearch()">Clear</button></div>
+      <div class="record-scope-mobile" role="group" aria-label="Record ownership"><button type="button" class="filter-pill active" data-scope="all" aria-pressed="true" onclick="setScope('all')">All records</button><button type="button" class="filter-pill" data-scope="mine" aria-pressed="false" onclick="setScope('mine')">My records</button></div><div class="search-quick"><button type="button" onclick="setSearchRange('today')">Today</button><button type="button" onclick="setSearchRange('yesterday')">Yesterday</button><button type="button" onclick="setSearchRange('week')">Week</button><button type="button" onclick="setSearchRange('month')">Month</button><button type="button" onclick="clearSearch()">Clear</button></div>
     </div>
-    <div class="search-results-head"><strong id="search-results-title">Search results</strong></div>
+    <div class="search-results-head"><strong id="search-results-title">Records</strong></div>
     <div id="search-results"></div>
   </div>
 
@@ -219,8 +198,7 @@
         <button type="button" class="mobile-quick-action hidden" id="mobile-download-action" onclick="exportXLSX()"><span class="ph ph-download-simple"></span><span>Download</span></button>
         <button class="navbtn" data-screen="add" onclick="showScreen('add')"><span class="ph ph-plus-circle navbtn-ico"></span><span class="navbtn-lbl">ADD</span></button>
       </div>
-      <button class="navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list navbtn-ico"></span><span class="navbtn-lbl">LIST</span></button>
-      <button class="navbtn" data-screen="search" onclick="showScreen('search')"><span class="ph ph-magnifying-glass navbtn-ico"></span><span class="navbtn-lbl">SEARCH</span></button>
+      <button class="navbtn" data-screen="list" onclick="showScreen('list')"><span class="ph ph-list navbtn-ico"></span><span class="navbtn-lbl">RECORDS</span></button>
       <button class="navbtn" data-screen="activity" onclick="showScreen('activity')"><span class="ph ph-clock-counter-clockwise navbtn-ico"></span><span class="navbtn-lbl">ACTIVITY</span></button>
       <div class="navslot">
         <button type="button" class="mobile-quick-action hidden" id="mobile-share-action" onclick="shareList()"><span class="ph ph-share-network"></span><span>Share</span></button>
@@ -231,7 +209,7 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="js/app.js?v=30"></script>
+<script src="js/app.js?v=31"></script>
 </body>
 </html>
 
