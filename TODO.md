@@ -53,6 +53,13 @@ unrelated to the user/auth store.
 | `MAX_BACKUPS` | backup.py | How many snapshots to keep (default: 30) |
 | `BACKUP_INTERVAL_SECONDS` | backup.py | Auto-backup interval in seconds (default: 3600 = 1 hour) |
 | `AUTO_BACKUP` | backup.py | Set to `0` to disable automatic background backups |
+| `BACKUP_OFFLOAD_ENABLED` | backup.py | Set to `1` to enable copying backups to off-volume storage |
+| `BACKUP_OFFLOAD_BUCKET` | backup.py | Target bucket name (required when offload is enabled) |
+| `BACKUP_OFFLOAD_ENDPOINT` | backup.py | S3-compatible endpoint (R2: `https://<account>.r2.cloudflarestorage.com`, MinIO, etc.) |
+| `BACKUP_OFFLOAD_ACCESS_KEY` | backup.py | Access key for offload storage |
+| `BACKUP_OFFLOAD_SECRET_KEY` | backup.py | Secret key for offload storage |
+| `BACKUP_OFFLOAD_REGION` | backup.py | Region (default: us-east-1) |
+| `BACKUP_OFFLOAD_AUTO` | backup.py | Set to `0` to disable automatic offload after each backup |
 
 `BOT_USERNAME`, `ADMIN_CHAT_IDS`, `TELEGRAM_WEBHOOK_SECRET` are no longer
 used by this app (the bot owns the Telegram webhook and command handling).
@@ -94,10 +101,24 @@ database, so backups are file snapshots.
 
 - `POST /api/backup` — trigger an on-demand backup. Body: `{ "label": "..." }`.
 - `GET /api/backups` — list all stored snapshots (newest first).
+- `POST /api/backup/offload` — copy the latest local backup to off-volume
+  storage (S3 / Cloudflare R2 / MinIO / any S3-compatible endpoint).
 - `POST /api/backup/restore/<name>` — restore data files from a snapshot
   (destructive — overwrites the matching JSON files).
 
-Backups are stored on the same Railway volume as the data. For disaster
-recovery (volume loss), periodically copy the `backups/` directory off the
-volume (e.g. to object storage or another service) — that offload is not yet
-automated and is a good next step.
+Backups are stored on the same Railway volume as the data, so a volume loss
+would still destroy them. Enable off-volume offload for disaster recovery:
+
+  BACKUP_OFFLOAD_ENABLED=1
+  BACKUP_OFFLOAD_BUCKET=my-oillog-backups
+  BACKUP_OFFLOAD_ENDPOINT=https://<account>.r2.cloudflarestorage.com  # optional, for R2/MinIO
+  BACKUP_OFFLOAD_ACCESS_KEY=...
+  BACKUP_OFFLOAD_SECRET_KEY=...
+
+With `BACKUP_OFFLOAD_AUTO=1` (the default), every automatic and on-demand
+backup is copied to the bucket right after it's created. You can also trigger
+an offload on demand with `POST /api/backup/offload`.
+
+Restore still works from local snapshots in `backups/`; to recover from an
+offloaded backup, download it from the bucket into the `backups/` directory
+and use the restore endpoint.

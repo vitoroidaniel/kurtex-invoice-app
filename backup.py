@@ -45,6 +45,15 @@ MAX_BACKUPS = int(os.getenv("MAX_BACKUPS", "30"))
 BACKUP_INTERVAL_SECONDS = int(os.getenv("BACKUP_INTERVAL_SECONDS", "3600"))
 AUTO_BACKUP = os.getenv("AUTO_BACKUP", "1").lower() not in ("0", "false", "no", "off")
 
+# ── Off-volume offload (S3-compatible: AWS S3, Cloudflare R2, MinIO, …) ─────
+BACKUP_OFFLOAD_ENABLED = os.getenv("BACKUP_OFFLOAD_ENABLED", "0").lower() not in ("0", "false", "no", "off")
+BACKUP_OFFLOAD_BUCKET = os.getenv("BACKUP_OFFLOAD_BUCKET", "")
+BACKUP_OFFLOAD_ENDPOINT = os.getenv("BACKUP_OFFLOAD_ENDPOINT", "")  # e.g. https://<account>.r2.cloudflarestorage.com
+BACKUP_OFFLOAD_ACCESS_KEY = os.getenv("BACKUP_OFFLOAD_ACCESS_KEY", "")
+BACKUP_OFFLOAD_SECRET_KEY = os.getenv("BACKUP_OFFLOAD_SECRET_KEY", "")
+BACKUP_OFFLOAD_REGION = os.getenv("BACKUP_OFFLOAD_REGION", "us-east-1")
+BACKUP_OFFLOAD_AUTO = os.getenv("BACKUP_OFFLOAD_AUTO", "1").lower() not in ("0", "false", "no", "off")
+
 # Files owned by this app (OILLOG_DATA_DIR)
 OILLOG_FILES = ["entries.json", "activity.json", "units.json", "settings.json", "users_auth.json"]
 # Shared with the Kurtex Alert Bot (DATA_DIR / users.json)
@@ -100,7 +109,20 @@ def create_backup(label=None):
         rotate()
         size = dest.stat().st_size
         logger.info(f"Backup created: {name} ({len(backed)} files, {size} bytes)")
-        return {"name": name, "path": str(dest), "files": backed, "size": size}
+
+        result = {"name": name, "path": str(dest), "files": backed, "size": size}
+
+        # Offload to off-volume storage if auto-offload is enabled.
+        if BACKUP_OFFLOAD_AUTO:
+            try:
+                key = offload_backup(name)
+                if key:
+                    result["offloaded_to"] = key
+            except Exception as e:
+                # Offload must never fail the backup itself.
+                logger.error(f"Auto-offload failed after backup {name}: {e}")
+
+        return result
 
     except Exception as e:
         logger.error(f"Backup failed: {e}")
@@ -145,6 +167,67 @@ def restore_backup(name):
 
     except Exception as e:
         logger.error(f"Restore failed from {safe_name}: {e}")
+        return None
+
+
+# ── Off-volume offload ──────────────────────────────────────────────────────
+
+def _s3_client():
+    """Build an S3-compatible client (AWS S3, Cloudflare R2, MinIO, …)."""
+    import boto3
+    from botocore.config import Config
+
+    kwargs = {}
+    if BACKUP_OFFLOAD_ENDPOINT:
+        kwargs["endpoint_url"] = BACKUP_OFFLOAD_ENDPOINT
+    if BACKUP_OFFLOAD_REGION:
+        kwargs["region_name"] = BACKUP_OFFLOAD_REGION
+    return boto3.client(
+        "s3",
+        aws_access_key_id=BACKUP_OFFLOAD_ACCESS_KEY or None,
+        aws_secret_access_key=BACKUP_OFFLOAD_SECRET_KEY or None,
+        config=Config(retries={"max_attempts": 3}, **kwargs),
+    )
+
+
+def offload_backup(name=None):
+    """
+    Upload a backup zip to off-volume S3-compatible storage.
+    If name is None, uploads the most recent local backup.
+    Returns the object key on success, None on failure.
+    """
+    if not BACKUP_OFFLOAD_ENABLED:
+        return None
+    if not BACKUP_OFFLOAD_BUCKET:
+        logger.warning("BACKUP_OFFLOAD_ENABLED=1 but BACKUP_OFFLOAD_BUCKET not set; skipping offload")
+        return None
+
+    try:
+        s3 = _s3_client()
+    except Exception as e:
+        logger.error(f"Offload failed: could not create S3 client: {e}")
+        return None
+
+    # Pick the file to offload.
+    if name:
+        src = BACKUP_DIR / os.path.basename(name)
+        if not src.exists():
+            logger.error(f"Offload failed: backup not found: {name}")
+            return None
+    else:
+        backups = sorted(BACKUP_DIR.glob("*.zip"), key=lambda p: p.stat().st_mtime, reverse=True)
+        if not backups:
+            logger.warning("Offload skipped: no local backups to upload")
+            return None
+        src = backups[0]
+
+    key = f"oillog-backups/{src.name}"
+    try:
+        s3.upload_file(str(src), BACKUP_OFFLOAD_BUCKET, key)
+        logger.info(f"Offloaded backup to s3://{BACKUP_OFFLOAD_BUCKET}/{key}")
+        return key
+    except Exception as e:
+        logger.error(f"Offload failed to upload {src.name}: {e}")
         return None
 
 

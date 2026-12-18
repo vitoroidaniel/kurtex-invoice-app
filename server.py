@@ -625,6 +625,16 @@ def api_list_backups():
     return jsonify({"backups": backup.list_backups(), "count": len(backup.list_backups())})
 
 
+@app.route("/api/backup/offload", methods=["POST"])
+@admin_required
+def api_offload_backup():
+    """Copy the latest local backup to off-volume storage (S3/R2/MinIO)."""
+    key = backup.offload_backup()
+    if not key:
+        return jsonify({"error": "offload_failed"}), 500
+    return jsonify({"ok": True, "offloaded_to": key})
+
+
 @app.route("/api/backup/restore/<path:name>", methods=["POST"])
 @admin_required
 def api_restore_backup(name):
