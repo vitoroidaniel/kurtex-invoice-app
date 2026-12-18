@@ -52,3 +52,33 @@ html[data-theme=dark] .oil-dialog-confirm.danger{color:#ff7187}
 .history-empty{text-align:center;color:var(--dim);padding:24px}
 .history-empty .ph{font-size:24px;margin-bottom:7px}
 @media(max-width:420px){.history-popup-head{padding:14px 12px 12px}.history-popup-metrics{padding:0 12px 12px;gap:8px}.history-popup-metrics strong{font-size:12px}.history-popup-status,.history-table-title,.history-table-head,.history-record{padding-left:12px;padding-right:12px}.history-table-head,.history-record{grid-template-columns:1.1fr 1fr .8fr;gap:6px}.history-record strong{font-size:12px}}
+
+
+/* Account exit: two explicit, independently selectable actions, then cancel. */
+.oil-confirm-dialog.account-exit-dialog{width:min(370px,calc(100vw - 32px));border:0;border-radius:12px;animation:none;box-shadow:0 8px 32px rgba(0,0,0,.14)}
+.oil-confirm-dialog.account-exit-dialog::backdrop{background:rgba(20,23,26,.05)}
+.account-exit-dialog form{padding:20px 20px 12px;gap:13px}
+.account-exit-dialog .oil-dialog-heading{gap:16px;padding:0 0 3px}
+.account-exit-dialog .oil-dialog-heading h2{font-size:17px;font-weight:600;letter-spacing:-.25px}
+.account-exit-dialog .oil-dialog-close{width:26px;height:26px}
+.account-exit-dialog .oil-dialog-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:0}
+.account-exit-dialog .oil-dialog-actions :is(.oil-dialog-alt,.oil-dialog-confirm){
+  display:grid;grid-template-columns:26px minmax(0,1fr) 16px;align-items:center;gap:11px;
+  width:100%;margin:0;padding:14px 0;text-align:left;border:0;border-top:1px solid var(--border,#e2e3df);border-radius:0;
+  min-height:62px;color:var(--white,#202326);background:transparent;text-decoration:none;
+}
+.account-exit-dialog .account-exit-icon{font-size:22px;color:var(--dim,#686b70)}
+.account-exit-dialog .account-exit-arrow{font-size:13px;color:var(--faint,#83878a)}
+.account-exit-dialog .account-exit-copy{display:grid;gap:4px;min-width:0}
+.account-exit-dialog .account-exit-copy strong{font:600 13px/1.35 var(--fb,system-ui),sans-serif}
+.account-exit-dialog .account-exit-copy small{font:400 12px/1.4 var(--fb,system-ui),sans-serif;color:var(--dim,#686b70)}
+.account-exit-dialog .oil-dialog-confirm.danger{color:var(--red,#c8102e)}
+.account-exit-dialog .oil-dialog-confirm.danger .account-exit-icon{color:inherit}
+html[data-theme=dark] .account-exit-dialog .oil-dialog-confirm.danger{color:#ff7187}
+.account-exit-dialog .oil-dialog-alt:hover .account-exit-copy strong,.account-exit-dialog .oil-dialog-alt:hover .account-exit-icon{color:var(--red,#c8102e)}
+html[data-theme=dark] .account-exit-dialog .oil-dialog-alt:hover .account-exit-copy strong,html[data-theme=dark] .account-exit-dialog .oil-dialog-alt:hover .account-exit-icon{color:#ff7187}
+.account-exit-dialog .oil-dialog-confirm:hover .account-exit-copy strong{color:inherit}
+.account-exit-dialog .oil-dialog-actions .oil-dialog-cancel{justify-self:end;min-height:36px;padding:7px 0;margin-top:4px;color:var(--dim,#686b70);text-decoration:none}
+.account-exit-dialog .oil-dialog-actions .oil-dialog-cancel:hover{color:var(--white,#202326)}
+.account-exit-dialog .oil-dialog-actions button:focus-visible,.account-exit-dialog .oil-dialog-close:focus-visible{outline:2px solid var(--focus-border,#777)!important;outline-offset:3px;text-decoration:none}
+@media(max-width:380px){.account-exit-dialog form{padding:17px 16px 10px}.account-exit-dialog .oil-dialog-actions :is(.oil-dialog-alt,.oil-dialog-confirm){gap:9px}}

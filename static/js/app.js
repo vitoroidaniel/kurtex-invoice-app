@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '45';
+const APP_BUILD = '46';
 
 let user = null;
 let entries = [];
@@ -255,7 +255,7 @@ async function switchAccount(){
   catch(e){startSync();toast('Could not open account chooser. Try again.');}
 }
 async function logout(){
-  const action=await oilDialog({title:'Leave this account?',message:'Switch accounts to return to the chooser and keep remembered sessions. Sign out securely to remove this account’s saved session.',alternate:'Switch account',confirm:'Sign out',danger:true});
+  const action=await oilDialog({title:'Leave this account?',alternate:'Switch account',confirm:'Sign out',danger:true,variant:'account-exit'});
   if(action==='alternate'){await switchAccount();return;}
   if(action!=='confirm')return;
   stopSync();

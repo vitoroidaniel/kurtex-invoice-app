@@ -10,7 +10,7 @@ for(const path of ['static/pages/app-desktop.html','static/pages/app-mobile.html
  assert.match(login,/login-check/);
  assert.match(login,/id="saved-account-picker"/);
  assert.doesNotMatch(login,/admin sign-in|sign in to log|web console|field entry/i);
- assert.match(html,/app-login\.css\?v=45/);
+ assert.match(html,/app-login\.css\?v=46/);
 }
 const css=fs.readFileSync('static/css/app-login.css','utf8');
 assert.match(css,/login-remember input:checked\+\.login-check/);

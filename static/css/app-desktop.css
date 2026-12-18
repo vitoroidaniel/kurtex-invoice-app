@@ -686,7 +686,7 @@ html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
 .workspace-header .header-actions{gap:9px;}
 .workspace-header .header-action.export-trigger{padding:0 7px;}
 .side-user.side-account-switch{background:transparent;border:0;text-align:left;cursor:pointer;border-radius:7px;padding:4px 2px;color:var(--dim);}
-.side-user.side-account-switch:hover{background:var(--surface-2);}
+.side-user.side-account-switch:hover{background:transparent;color:var(--white);}
 .account-caret{margin-left:auto;margin-right:3px;font-size:13px;}
 /* The same data surface, typography, row density and header treatment for all three lists. */
 #search-results .table-wrap,#units-results .table-wrap,#activity-list .table-wrap{border:1px solid var(--border);border-radius:9px;box-shadow:none;background:var(--surface);overflow-x:auto;}
