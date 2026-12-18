@@ -13,9 +13,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=40">
-<link rel="stylesheet" href="css/app-mobile.css?v=40">
-<link rel="stylesheet" href="/css/dialogs.css?v=40">
+<link rel="stylesheet" href="css/app-base.css?v=41">
+<link rel="stylesheet" href="css/app-mobile.css?v=41">
+<link rel="stylesheet" href="/css/dialogs.css?v=41">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -72,7 +72,7 @@
  <div class="header-location"><span class="ph ph-squares-four header-section-icon" id="head-icon" aria-hidden="true"></span><h1 class="head-title" id="head-title">New oil change</h1></div>
  <div class="head-right">
   <span class="sync-pill hidden" id="sync-pill" role="status"><span class="ph ph-warning-circle" aria-hidden="true"></span><span id="sync-label"></span></span>
-  <div class="header-clock" aria-label="Chicago clock" title="Chicago · Central Time"><span class="clock-date" id="chicago-date"></span><span class="clock-time"><span id="chicago-time">--:--</span><small id="chicago-period"></small></span><span class="clock-zone">CT</span></div>
+  <div class="service-clock" aria-label="Chicago date and time" title="Service time · America/Chicago"><div class="service-clock-reading"><span id="chicago-time">--:--</span><small id="chicago-period"></small></div><div class="service-clock-date"><span><span id="chicago-weekday"></span><span class="service-clock-city"> · Chicago</span></span><span id="chicago-date"></span></div></div>
   <div class="header-actions">
    <button type="button" class="header-action export-trigger" id="header-export" aria-label="Export records" aria-expanded="false" aria-controls="export-panel" title="Export records"><span class="ph ph-download-simple" aria-hidden="true"></span></button>
    <button type="button" class="header-action" id="header-notifications" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" title="Notifications"><span class="ph ph-bell" aria-hidden="true"></span><span class="notification-badge hidden" id="notification-badge"></span></button>
@@ -87,7 +87,7 @@
   <button type="button" class="header-panel-option" data-export="share"><span class="ph ph-share-network"></span><span>Share records<small>Current filtered list as text</small></span></button>
  </section>
  <section class="header-panel notification-panel hidden" id="notification-panel" aria-label="Notifications">
-  <div class="header-panel-heading"><h2>Notifications</h2><button type="button" id="notification-read" class="header-text-action">Mark all read</button><button type="button" class="header-panel-close" data-close-header aria-label="Close notifications"><span class="ph ph-x"></span></button></div>
+  <div class="header-panel-heading"><h2>Notifications</h2><button type="button" id="notification-read" class="header-text-action" title="Mark all as read" aria-label="Mark all as read"><span class="ph ph-checks" aria-hidden="true"></span></button><button type="button" id="notification-clear" class="header-text-action" title="Delete all notifications" aria-label="Delete all notifications"><span class="ph ph-trash" aria-hidden="true"></span></button><button type="button" class="header-panel-close" data-close-header aria-label="Close notifications"><span class="ph ph-x"></span></button></div><div class="notification-tabs" role="group" aria-label="Notification filter"><button type="button" id="notification-all" aria-pressed="true">All</button><button type="button" id="notification-unread" aria-pressed="false">Unread <span id="notification-unread-count"></span></button></div>
   <div class="notification-list" id="notification-list" aria-live="polite"></div>
   
  </section>
@@ -201,7 +201,7 @@
  <div class="settings-column">
   <section class="settings-pane" aria-labelledby="settings-profile-title">
    <h2 id="settings-profile-title"><span class="ph ph-user-circle" aria-hidden="true"></span>Your profile</h2>
-   <div class="profile-summary"><div class="profile-avatar user-initials" aria-hidden="true">—</div><div><strong class="userchip-name">—</strong><span id="settings-role">Agent</span></div></div>
+   <button type="button" class="profile-summary mobile-account-menu" onclick="logout()" aria-label="Account options"><div class="profile-avatar user-initials" aria-hidden="true">—</div><div><strong class="userchip-name">—</strong><span id="settings-role">Agent</span></div><span class="ph ph-caret-right" aria-hidden="true"></span></button>
    <div class="settings-line"><label for="s-name">Display name</label><input type="text" id="s-name" maxlength="80" onchange="saveName()" autocomplete="name"></div>
    <div class="settings-line"><span>Username</span><strong id="settings-username">—</strong></div>
    <div class="settings-line"><span>Sign-in method</span><strong id="settings-login-method">—</strong></div>
@@ -211,7 +211,7 @@
    <div class="settings-line"><label for="settings-theme">Appearance</label><select class="workspace-select" id="settings-theme" onchange="setWorkspaceTheme(this.value)"><option value="light">Light</option><option value="dark">Dark</option></select></div>
    <div class="settings-line"><span>Service time zone</span><strong>America/Chicago</strong></div>
    <div class="settings-line"><span>Your records</span><strong id="settings-total">0</strong></div>
-   <div class="settings-line"><span>App version</span><strong data-build>40</strong></div>
+   <div class="settings-line"><span>App version</span><strong data-build>41</strong></div>
   </section>
  </div>
  <div class="settings-column">
@@ -226,7 +226,7 @@
   <section class="settings-pane account-security" aria-labelledby="agent-sessions-title">
     <h2 id="agent-sessions-title"><span class="ph ph-devices" aria-hidden="true"></span>Active sessions <span id="agent-session-count" class="session-count"></span></h2>
     <div id="agent-sessions" aria-live="polite"></div>
-    <div class="settings-session-footer"><button type="button" class="workspace-signout account-switch" onclick="switchAccount()"><span class="ph ph-users" aria-hidden="true"></span>Switch account</button><button type="button" class="workspace-signout" onclick="logout()"><span class="ph ph-sign-out" aria-hidden="true"></span>Sign out</button></div>
+    
   </section>
  </div>
 </div>
@@ -245,11 +245,11 @@
 
   <div class="toast" id="toast"></div>
 </div>
-<script src="/js/dialogs.js?v=40"></script>
-<script src="js/app.js?v=40"></script>
-<script src="js/main-security.js?v=40"></script>
-<script src="js/workspace-header.js?v=40"></script>
-<script src="/js/saved-accounts.js?v=40"></script>
+<script src="/js/dialogs.js?v=41"></script>
+<script src="js/app.js?v=41"></script>
+<script src="js/main-security.js?v=41"></script>
+<script src="js/workspace-header.js?v=41"></script>
+<script src="/js/saved-accounts.js?v=41"></script>
 </body>
 </html>
 

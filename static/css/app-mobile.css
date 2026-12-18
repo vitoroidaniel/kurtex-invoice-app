@@ -415,3 +415,14 @@ html[data-theme=dark] #screen-add .add-record-btn{background:#e1e4e6;border-colo
 .workspace-header .sync-pill{font-size:10px;max-width:125px;}
 @media(max-width:360px){.workspace-header .header-action,.workspace-header .header-action.export-trigger{width:36px;}.workspace-header .clock-date{display:none;}}
 @media(max-height:470px) and (orientation:landscape){.workspace-header{min-height:54px;}.workspace-header .sync-pill:not(.hidden){display:flex;grid-row:2;grid-column:1/-1;justify-self:end;}}
+.workspace-header .service-clock{grid-column:1;grid-row:2;justify-self:start;gap:9px;}
+.service-clock-reading{font-size:16px;}
+.service-clock-date{display:flex;gap:4px;align-items:baseline;}
+.service-clock-date #chicago-weekday,.service-clock-date #chicago-date{font-size:10px;color:var(--dim);}
+.workspace-header .notification-panel{width:calc(100% - 20px);right:10px;}
+.mobile-account-menu{width:100%;text-align:left;background:transparent;border:0;color:var(--white);font-family:var(--fb);cursor:pointer;}
+.mobile-account-menu>.ph{margin-left:auto;color:var(--dim);}
+@media(max-width:380px){.service-clock-date #chicago-weekday{display:none;}}
+@media(max-height:470px) and (orientation:landscape){.workspace-header .service-clock{grid-column:2;grid-row:1;}}
+.service-clock-city{font-size:10px;}
+@media(max-width:380px){.service-clock-city{display:none;}}

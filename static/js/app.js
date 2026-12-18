@@ -6,7 +6,7 @@ const OFFLINE_QUEUE_KEY = 'oillog_offline_queue_v1';
 // Must match APP_BUILD in server.py and the ?v= on the CSS/JS links. The page
 // compares it against /api/version on every load: if they differ, a newer
 // deploy exists and any cached shell is thrown away automatically.
-const APP_BUILD = '40';
+const APP_BUILD = '41';
 
 let user = null;
 let entries = [];
@@ -45,7 +45,8 @@ function enforceDeviceShell(){
 function icons(){ /* Phosphor webfont — icons are pure CSS, nothing to re-render */ }
 
 const chicagoTimeFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit',hour12:true});
-const chicagoDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric'});
+const chicagoDateFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'long',day:'numeric'});
+const chicagoWeekdayFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'long'});
 function updateChicagoClock(){
   const now=new Date(),parts=chicagoTimeFormat.formatToParts(now);
   const time=parts.filter(p=>['hour','minute','literal'].includes(p.type)).map(p=>p.value).join('').trim();
@@ -54,6 +55,7 @@ function updateChicagoClock(){
   if(clock&&clock.textContent!==time)clock.textContent=time;
   if(ampm&&ampm.textContent!==period)ampm.textContent=period;
   const label=chicagoDateFormat.format(now);if(date&&date.textContent!==label)date.textContent=label;
+  const weekday=document.getElementById('chicago-weekday');if(weekday){const value=chicagoWeekdayFormat.format(now);if(weekday.textContent!==value)weekday.textContent=value;}
 }
 updateChicagoClock();
 setInterval(updateChicagoClock, 10000);

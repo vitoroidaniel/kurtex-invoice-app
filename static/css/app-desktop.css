@@ -705,3 +705,6 @@ html[data-theme="dark"] .side-navbtn.side-create.active{color:var(--action-fg);}
 .workspace-header .header-actions{gap:3px;}
 .workspace-header .header-action.export-trigger{padding:0;width:34px;}
 @media(max-width:1100px){.workspace-header .head-right{gap:12px;}.workspace-header .clock-date{display:none;}}
+.workspace-header .head-right{gap:24px;}
+@media(max-width:1100px){.workspace-header .head-right{gap:12px;}.service-clock{gap:7px;}.service-clock-reading{font-size:18px;}}
+@media(max-width:940px){.service-clock-date{display:none;}}

@@ -2,9 +2,14 @@
   const el=id=>document.getElementById(id);
   if(!el('workspace-header'))return;
   const panels={export:['header-export','export-panel'],notifications:['header-notifications','notification-panel']};
-  let renderSignature=null, opened=null, events=[],serverAlerts=[],readIds=new Set(),feedError=false,feedLoading=false,feedLoaded=false,generation=0,exportBusy=false,timer=null;
+  let renderSignature=null, opened=null, events=[],serverAlerts=[],readIds=new Set(),dismissedIds=new Set(),filter='all',feedError=false,feedLoading=false,feedLoaded=false,generation=0,exportBusy=false,timer=null;
   const key=()=> 'oillog_attention_read_v2_'+(user?.id||user?.username||'guest');
-  const unreadCount=()=>events.filter(row=>!readIds.has(row.id)).length;
+  const dismissKey=()=> 'oillog_attention_dismissed_v1_'+(user?.id||user?.username||'guest');
+  const visibleEvents=()=>events.filter(row=>!dismissedIds.has(row.id));
+  const unreadCount=()=>visibleEvents().filter(row=>!readIds.has(row.id)).length;
+  function persistDismissed(){try{localStorage.setItem(dismissKey(),JSON.stringify([...dismissedIds].slice(-200)));}catch(e){}}
+  function restoreDismissed(){try{const v=JSON.parse(localStorage.getItem(dismissKey())||'[]');return new Set(Array.isArray(v)?v:[]);}catch(e){return new Set();}}
+  function dismissNotifications(ids){ids.forEach(id=>dismissedIds.add(id));persistDismissed();renderFeed();}
   function saveRead(){try{localStorage.setItem(key(),JSON.stringify([...readIds].slice(-100)));}catch(e){}}
   function restoreRead(){try{const v=JSON.parse(localStorage.getItem(key())||'[]');return new Set(Array.isArray(v)?v:[]);}catch(e){return new Set();}}
   function textNode(tag,className,text){const node=document.createElement(tag);node.className=className;node.textContent=text;return node;}
@@ -25,22 +30,30 @@
   }
   function renderFeed(){
     const badge=el('notification-badge'),count=unreadCount(),list=el('notification-list');
-    badge.textContent=String(count);badge.classList.toggle('hidden',!count);
+    badge.textContent=count>99?'99+':String(count);badge.classList.toggle('hidden',!count);
     el('header-notifications').setAttribute('aria-label',count?'Notifications, '+count+' unread':'Notifications');
+    const visible=visibleEvents(),displayed=filter==='unread'?visible.filter(row=>!readIds.has(row.id)):visible;
     el('notification-read').disabled=count===0;
+    el('notification-clear').disabled=visible.length===0;
+    el('notification-all').setAttribute('aria-pressed',String(filter==='all'));
+    el('notification-unread').setAttribute('aria-pressed',String(filter==='unread'));
+    el('notification-unread-count').textContent=count?String(count):'';
     if(opened!=='notifications')return;
-    const signature=JSON.stringify([events,[...readIds],feedError,feedLoaded,feedLoading&&!feedLoaded]);
+    const signature=JSON.stringify([displayed,[...readIds],[...dismissedIds],filter,feedError,feedLoaded,feedLoading&&!feedLoaded]);
     if(signature===renderSignature&&list.firstChild)return;renderSignature=signature;list.replaceChildren();
     if(!feedLoaded&&feedLoading&&!events.length){list.innerHTML=loadingRows(3);return;}
     if(feedError){const note=textNode('div','notification-message','Some notifications could not be refreshed.');const retry=textNode('button','header-text-action','Retry');retry.type='button';retry.onclick=refresh;note.append(retry);list.append(note);}
-    if(!events.length&&!feedError){const empty=textNode('div','notification-message','You’re all caught up.');empty.prepend(icon('bell-slash'));list.append(empty);}
-    for(const event of events){
-      const row=textNode('button','notification-row attention-row'+(!readIds.has(event.id)?' unread':''),'');row.type='button';
+    if(!displayed.length&&!feedError){const empty=textNode('div','notification-message','');empty.append(icon('bell-slash'),textNode('strong','',filter==='unread'?'No unread notifications':'You’re all caught up'),textNode('span','',filter==='unread'?'All notifications have been read.':'New alerts will appear here.'));list.append(empty);}
+    for(const event of displayed){
+      const item=textNode('div','notification-item'+(!readIds.has(event.id)?' unread':''),'');
+      const row=textNode('button','notification-row attention-row','');row.type='button';
       const symbol=icon(event.icon);symbol.classList.add('notification-icon');const content=textNode('div','notification-body','');
       content.append(textNode('strong','notification-title',event.title),textNode('small','notification-meta',event.detail));
       row.append(symbol,content);if(!readIds.has(event.id))row.append(textNode('span','notification-unread-dot',''));
       row.onclick=()=>{readIds.add(event.id);saveRead();closePanel();showScreen(event.target);if(event.filter){setUnitStatus(event.filter);const select=el('units-status-mobile');if(select)select.value=event.filter;}};
-      list.append(row);
+      const dismiss=textNode('button','notification-dismiss','');dismiss.type='button';dismiss.title='Delete notification';dismiss.setAttribute('aria-label','Delete notification: '+event.title);dismiss.append(icon('x'));
+      dismiss.onclick=()=>{dismissNotifications([event.id]);const next=list.querySelector('.notification-dismiss');(next||el('notification-all')).focus({preventScroll:true});};
+      item.append(row,dismiss);list.append(item);
     }
   }
   async function refresh(){
@@ -55,9 +68,9 @@
     finally{if(current===generation){feedLoading=false;buildAlerts();renderFeed();}}
   }
   function stop(){
-    generation++;renderSignature=null;clearInterval(timer);timer=null;events=[];serverAlerts=[];feedLoaded=false;feedLoading=false;feedError=false;readIds=new Set();closePanel(false);renderFeed();
+    generation++;renderSignature=null;clearInterval(timer);timer=null;events=[];serverAlerts=[];feedLoaded=false;feedLoading=false;feedError=false;readIds=new Set();dismissedIds=new Set();filter='all';closePanel(false);renderFeed();
   }
-  function start(){stop();readIds=restoreRead();refresh();timer=setInterval(()=>{if(!document.hidden&&navigator.onLine)refresh();},30000);}
+  function start(){stop();readIds=restoreRead();dismissedIds=restoreDismissed();refresh();timer=setInterval(()=>{if(!document.hidden&&navigator.onLine)refresh();},30000);}
   function closePanel(focus=false){
     if(!opened)return;
     const [trigger,panel]=panels[opened];opened=null;
@@ -72,14 +85,21 @@
   }
   for(const [name,[trigger]] of Object.entries(panels))el(trigger).addEventListener('click',()=>togglePanel(name));
   document.querySelectorAll('[data-close-header]').forEach(button=>button.addEventListener('click',()=>closePanel(true)));
-  document.addEventListener('pointerdown',event=>{if(opened&&!event.target.closest('.header-panel,#header-export,#header-notifications'))closePanel();});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&opened){event.preventDefault();closePanel(true);}});
+  document.addEventListener('pointerdown',event=>{if(opened&&!event.target.closest('.header-panel,#header-export,#header-notifications,.oil-confirm-dialog'))closePanel();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&opened&&!document.querySelector('dialog[open]')){event.preventDefault();closePanel(true);}});
   document.addEventListener('oillog-screen',()=>closePanel());
   document.addEventListener('oillog-auth',event=>event.detail?start():stop());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&user)refresh();});
   window.addEventListener('online',refresh);
-  window.addEventListener('storage',event=>{if(user&&event.key===key()){readIds=restoreRead();renderFeed();}});
-  el('notification-read').addEventListener('click',()=>{events.forEach(row=>readIds.add(row.id));saveRead();renderFeed();});
+  window.addEventListener('storage',event=>{if(user&&(event.key===key()||event.key===dismissKey())){readIds=restoreRead();dismissedIds=restoreDismissed();renderFeed();}});
+  el('notification-read').addEventListener('click',()=>{visibleEvents().forEach(row=>readIds.add(row.id));saveRead();renderFeed();});
+  el('notification-all').addEventListener('click',()=>{filter='all';renderFeed();});
+  el('notification-unread').addEventListener('click',()=>{filter='unread';renderFeed();});
+  el('notification-clear').addEventListener('click',async()=>{
+    const snapshot=visibleEvents().map(event=>event.id),current=generation;if(!snapshot.length)return;
+    const ok=await oilConfirm('These alerts will be removed from this notification center. Records and activity will not be deleted.',{title:'Delete all notifications?',confirm:'Delete all',danger:true});
+    if(ok&&current===generation){dismissNotifications(snapshot);el('notification-all').focus({preventScroll:true});}
+  });
   document.addEventListener('oillog-sync',()=>{if(user){buildAlerts();renderFeed();}});
   // Use a real CSV export with spreadsheet formula injection protection.
   function csvCell(value){

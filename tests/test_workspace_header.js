@@ -33,3 +33,22 @@ queue=[];syncContext.navigator.onLine=false;syncContext.updateSyncIndicator();as
 syncContext.navigator.onLine=true;syncContext.updateSyncIndicator(true);assert.equal(hidden,false);assert.equal(label.textContent,'Connection interrupted');
 syncContext.updateSyncIndicator();assert.equal(hidden,true);
 console.log('Header sync indicator: silent success and visible exception states passed');
+
+// Dismissal only affects the current account and survives refresh; new alert IDs remain visible.
+const saved=new Map();
+const notifyCtx={user:{id:'a'},localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,val)=>saved.set(key,val)},events:[{id:'first'},{id:'second'}],readIds:new Set(),dismissedIds:new Set(),renderFeed:()=>{}};
+vm.createContext(notifyCtx);
+vm.runInContext(source.slice(source.indexOf('const key='),source.indexOf('function saveRead('))+'\nthis.count=unreadCount;this.dismiss=dismissNotifications;this.restore=restoreDismissed;this.visible=visibleEvents;',notifyCtx);
+assert.equal(notifyCtx.count(),2);
+notifyCtx.dismiss(['first']);assert.equal(notifyCtx.count(),1);
+notifyCtx.dismissedIds=notifyCtx.restore();assert.equal(notifyCtx.count(),1);
+notifyCtx.events.push({id:'new'});assert.equal(notifyCtx.count(),2);
+notifyCtx.user={id:'b'};notifyCtx.dismissedIds=notifyCtx.restore();assert.equal(notifyCtx.count(),3);
+notifyCtx.dismiss(['second','new']);assert.equal(notifyCtx.count(),1);
+notifyCtx.user={id:'a'};notifyCtx.dismissedIds=notifyCtx.restore();assert.equal(notifyCtx.count(),2);
+for(const name of ['app-desktop','app-mobile']){
+ const html=fs.readFileSync('static/pages/'+name+'.html','utf8');
+ for(const id of ['chicago-weekday','notification-all','notification-unread','notification-clear','notification-unread-count'])assert.equal(html.split('id="'+id+'"').length-1,1);
+ assert.ok(!html.includes('class="settings-session-footer"'));
+}
+console.log('Notification dismissal: account isolation, persistence, new alert visibility, settings cleanup passed');
