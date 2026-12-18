@@ -14,6 +14,7 @@ from functools import wraps
 from flask import Flask, jsonify, request, session, redirect, send_from_directory
 
 from storage.user_store import get_user
+import backup  # scheduled + on-demand JSON backups
 
 logger = logging.getLogger(__name__)
 app = Flask(__name__)
@@ -602,6 +603,38 @@ def api_update_settings():
         save_settings(safe)
     return jsonify(safe)
 
+
+# ── Backup API (admin only) ───────────────────────────────────────────────
+
+@app.route("/api/backup", methods=["POST"])
+@admin_required
+def api_create_backup():
+    """Trigger an on-demand backup. Optional JSON body: { "label": "..." }."""
+    data = request.json or {}
+    label = data.get("label")
+    result = backup.create_backup(label=label)
+    if not result:
+        return jsonify({"error": "backup_failed"}), 500
+    return jsonify({"ok": True, "backup": result}), 201
+
+
+@app.route("/api/backups", methods=["GET"])
+@admin_required
+def api_list_backups():
+    """List all stored backups (newest first)."""
+    return jsonify({"backups": backup.list_backups(), "count": len(backup.list_backups())})
+
+
+@app.route("/api/backup/restore/<path:name>", methods=["POST"])
+@admin_required
+def api_restore_backup(name):
+    """Restore data files from a named backup snapshot (destructive)."""
+    restored = backup.restore_backup(name)
+    if restored is None:
+        return jsonify({"error": "backup_not_found"}), 404
+    return jsonify({"ok": True, "restored": restored})
+
+
 # ── Serve static files ────────────────────────────────────────────────────
 # Layout: static/pages/*.html, static/css/*.css, static/js/*.js,
 #         static/icons/*.png, static/manifest.json, static/service-worker.js
@@ -675,4 +708,5 @@ def health():
 if __name__ == "__main__":
     port = int(os.getenv("PORT", 8080))
     debug = os.getenv("FLASK_DEBUG", "").lower() in ("1", "true", "yes", "on")
+    backup.start_scheduler()
     app.run(host="0.0.0.0", port=port, debug=debug)

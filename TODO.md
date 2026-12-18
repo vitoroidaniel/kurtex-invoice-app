@@ -49,6 +49,10 @@ unrelated to the user/auth store.
 | `DATA_DIR` | `storage/user_store.py` | must resolve to the same volume as the alert bot |
 | `OILLOG_DATA_DIR` | server.py | OILLOG's own entries/units/settings storage |
 | `OILLOG_SECRET` | server.py | Flask session signing key, any random string |
+| `BACKUP_DIR` | backup.py | Where backup snapshots are stored (default: `<OILLOG_DATA_DIR>/backups`) |
+| `MAX_BACKUPS` | backup.py | How many snapshots to keep (default: 30) |
+| `BACKUP_INTERVAL_SECONDS` | backup.py | Auto-backup interval in seconds (default: 3600 = 1 hour) |
+| `AUTO_BACKUP` | backup.py | Set to `0` to disable automatic background backups |
 
 `BOT_USERNAME`, `ADMIN_CHAT_IDS`, `TELEGRAM_WEBHOOK_SECRET` are no longer
 used by this app (the bot owns the Telegram webhook and command handling).
@@ -70,3 +74,30 @@ used by this app (the bot owns the Telegram webhook and command handling).
    and PC.
 5. The frontend was split into `static/pages`, `static/css`, `static/js`
    and `static/icons`; the service worker cache is `oillog-v4`.
+
+## Backups
+
+All OILLOG state lives as JSON files on the Railway volume
+(`entries.json`, `units.json`, `activity.json`, `settings.json`,
+`users_auth.json`, plus the shared `users.json` auth store). There is no
+database, so backups are file snapshots.
+
+`backup.py` (pure stdlib) handles this automatically:
+
+- **Automatic backups** run in a background daemon thread every
+  `BACKUP_INTERVAL_SECONDS` (default 1 hour) and write timestamped zip
+  snapshots to `BACKUP_DIR` (default `<OILLOG_DATA_DIR>/backups`). Only the
+  most recent `MAX_BACKUPS` (default 30) are kept; older ones are rotated out.
+- Set `AUTO_BACKUP=0` to disable the automatic background backups.
+
+**Admin API** (all require admin role):
+
+- `POST /api/backup` — trigger an on-demand backup. Body: `{ "label": "..." }`.
+- `GET /api/backups` — list all stored snapshots (newest first).
+- `POST /api/backup/restore/<name>` — restore data files from a snapshot
+  (destructive — overwrites the matching JSON files).
+
+Backups are stored on the same Railway volume as the data. For disaster
+recovery (volume loss), periodically copy the `backups/` directory off the
+volume (e.g. to object storage or another service) — that offload is not yet
+automated and is a good next step.
