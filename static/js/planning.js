@@ -33,7 +33,7 @@ function renderMaintenance(){
  selectTabs('[data-maint-filter]',maintFilter,'maintFilter');
  for(const f of ['scheduled','over','warn','unknown'])setCount('maint-count-'+f,all.filter(u=>maintMatch(u,f)).length);
  el('maintenance-count').textContent=rows.length+' '+(rows.length===1?'unit':'units');
- const sig=JSON.stringify([q,type,maintFilter,today,rows]);if(sig===maintSignature&&box.firstChild)return;maintSignature=sig;animateResults(box);
+ const sig=JSON.stringify([q,type,maintFilter,today,rows]);if(sig===maintSignature&&box.firstChild)return;maintSignature=sig;
  if(!rows.length){box.innerHTML='<div class="table-empty"><span class="ph ph-calendar-check"></span><p>No matching units</p><small>Choose a different filter or add an oil change.</small></div>';return;}
  const history=u=>'<button type="button" class="table-unit-link unit-history-link" data-plan-action="history" '+unitAttrs(u)+'>#'+escapeHtml(u.unit)+'</button>';
  const plan=u=>'<button type="button" class="planner-text-action '+(u.planState==='late'?'planning-danger':'')+'" data-plan-action="plan" '+unitAttrs(u)+'>'+escapeHtml(planLabel(u))+'</button>'+(planOf(u)?.note?'<small class="planning-note">'+escapeHtml(planOf(u).note)+'</small>':'');
@@ -126,7 +126,7 @@ function renderReports(){
  el('report-intervals').innerHTML=['T','R'].map(k=>{const v=intervals[k];return '<div class="interval-row"><span class="ph ph-'+typeIcon(k)+'"></span><div><strong>'+typeLabel(k)+'</strong><small>'+v.samples+' comparable service interval'+(v.samples===1?'':'s')+'</small></div><div class="interval-value"><strong>'+(v.average===null?'—':v.average.toLocaleString('en-US'))+'</strong><small>'+(k==='T'?'miles':'engine hours')+'</small></div></div>';}).join('')+'<p class="analytics-note">Average increase between consecutive recorded services. Missing, decreasing or incompatible readings are excluded.</p>';
  el('report-agents-count').textContent=stats.agents.length+' '+(stats.agents.length===1?'agent':'agents');
  el('report-agents').innerHTML=stats.agents.length?'<div class="table-wrap"><table class="data planning-data"><thead><tr><th>Agent</th><th>Oil changes</th><th>Share of records</th></tr></thead><tbody>'+stats.agents.map(([name,count])=>'<tr><td>'+escapeHtml(name)+'</td><td>'+count+'</td><td><div class="agent-share"><div><i style="width:'+count/total*100+'%"></i></div><span>'+Math.round(count/total*100)+'%</span></div></td></tr>').join('')+'</tbody></table></div>':'<div class="analytics-empty"><p>No records in this period.</p></div>';
- animateResults(el('report-trend'));
+
 }
 async function exportReport(){
  const btn=el('report-export');if(btn.disabled||exporting)return;exporting=true;btn.disabled=true;

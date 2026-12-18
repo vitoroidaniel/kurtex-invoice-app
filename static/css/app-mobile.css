@@ -124,7 +124,7 @@ html[data-theme="dark"] .bottomnav-inner{background:rgba(28,28,28,.96);}
 .navbtn.active{color:var(--red);}
 
 /* ── Toast / banner placement ──────────────────────────── */
-.toast{bottom:calc(84px + env(safe-area-inset-bottom));max-width:calc(100% - 32px);white-space:normal;text-align:center;}
+.toast{inset:auto 16px calc(84px + env(safe-area-inset-bottom)) 16px;max-width:none;white-space:normal;text-align:left;}
 .update-banner{padding-top:calc(11px + env(safe-area-inset-top));}
 
 /* ── Small-phone tuning ────────────────────────────────── */

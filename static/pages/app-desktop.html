@@ -9,9 +9,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="css/app-base.css?v=43">
-<link rel="stylesheet" href="css/app-desktop.css?v=43">
-<link rel="stylesheet" href="/css/dialogs.css?v=43">
+<link rel="stylesheet" href="css/app-base.css?v=44">
+<link rel="stylesheet" href="css/app-desktop.css?v=44">
+<link rel="stylesheet" href="/css/dialogs.css?v=44">
 </head>
 <body>
 <div class="update-banner" id="update-banner">
@@ -166,7 +166,8 @@
             </div>
           </div>
           <div class="form-actions"><button type="submit" class="btn btn-primary add-record-btn"><span class="ph ph-check"></span>Save oil change</button></div>
-        </form>
+        <div id="entry-feedback" class="entry-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+    </form>
       </section>
 
       <!-- Records with integrated search -->
@@ -350,13 +351,13 @@
     </div>
   </main>
 </div>
-<div class="toast" id="toast"></div>
-<script src="/js/dialogs.js?v=43"></script>
-<script src="js/app.js?v=43"></script>
-<script src="js/main-security.js?v=43"></script>
-<script src="js/workspace-header.js?v=43"></script>
-<script src="/js/saved-accounts.js?v=43"></script>
-<script src="/js/planning.js?v=43"></script>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+<script src="/js/dialogs.js?v=44"></script>
+<script src="js/app.js?v=44"></script>
+<script src="js/main-security.js?v=44"></script>
+<script src="js/workspace-header.js?v=44"></script>
+<script src="/js/saved-accounts.js?v=44"></script>
+<script src="/js/planning.js?v=44"></script>
 </body>
 </html>
 

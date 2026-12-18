@@ -57,7 +57,7 @@ DATA_DIR = Path(os.getenv("OILLOG_DATA_DIR", "/app/data"))
 # is instantly visible instead of silently serving an old layout.
 # Must match the build baked into static/js/app.js (?v=N) and the service worker
 # (oillog-vN), otherwise the client wipes its cache and reloads on every load.
-APP_BUILD = "43"
+APP_BUILD = "44"
 
 # Roles allowed into the admin panel. Everyone else (e.g. "agent") only gets the mobile app.
 ADMIN_ROLES = {"developer", "super_admin"}
